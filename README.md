@@ -1,8 +1,19 @@
 # sg: Simple Git
 
-**Git, without the parts that bite.** sg is a small command-line tool with a short set of commands, full-screen views for your history, merges and blame, and guard rails against losing work. Underneath it's plain git: there's no lock-in, and `sg end` removes it from any repo.
-
 <!-- Hero GIF: the history view (sg head) moving through branches, e.g. ![sg head](docs/images/history.gif) -->
+
+## A 30-second tour
+
+```sh
+sg init                  # start a repo (or adopt an existing one: history untouched)
+sg track src README.md   # choose what sg cares about
+sg c first commit        # commit it all, no staging
+sg nb feature            # new branch
+sg c add the feature
+sg head                  # look around your history
+sg merge to main         # merge this branch into main
+sg push                  # asks where your GitHub repo is, the first time
+```
 
 ## What it does
 
@@ -47,19 +58,6 @@ cd SimpleGit-SG-
 ```
 
 You need Go 1.27+ and git 2.40+ ([fzf](https://github.com/junegunn/fzf) is optional). See the [install guide](docs/README.md#install) for other folders, updating, uninstalling and Tab completion.
-
-## A 30-second tour
-
-```sh
-sg init                  # start a repo (or adopt an existing one: history untouched)
-sg track src README.md   # choose what sg cares about
-sg c first commit        # commit it all, no staging
-sg nb feature            # new branch
-sg c add the feature
-sg head                  # look around your history
-sg merge to main         # merge this branch into main
-sg push                  # asks where your GitHub repo is, the first time
-```
 
 ## Learn more
 
