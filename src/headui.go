@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -17,8 +18,8 @@ import (
 var laneColors = []string{"4", "2", "5", "3", "6", "1"}
 
 type historyStyles struct {
-	header, footer, dim, selected, border, focused, title, file lipgloss.Style
-	lanes                                                       []lipgloss.Style // one per branch colour
+	header, footer, dim, selected, border, focused, title, file, mark lipgloss.Style
+	lanes                                                             []lipgloss.Style // one per branch colour
 }
 
 type historyModel struct {
@@ -35,20 +36,48 @@ type historyModel struct {
 	note          string // one-off message in the footer
 	where         string // "On main" or "On old commit …"
 	chosen        *graphCommit
+	pick          *commitPick // set when marking commits for sg cc
 	st            historyStyles
+}
+
+// commitPick is the history view's mode for marking commits next to each
+// other on one branch's own line (sg cc).
+type commitPick struct {
+	branch string
+	line   map[string]int // the branch's own commits by position, newest 0
+	marked map[string]bool
+	done   []string // the marked commits, newest first, once confirmed
 }
 
 // pickFromHistory opens the history view on the terminal (even when stdout
 // is captured, as with Tab completion) and returns the commit chosen with
 // Enter, or nil if the user quit.
 func pickFromHistory() (*graphCommit, error) {
+	m, err := runHistory(nil)
+	return m.chosen, err
+}
+
+// pickCommitsFromHistory opens the history view for marking commits next to
+// each other on branch's own line (line: its commits, newest first) and
+// returns the marked ones, newest first, or nothing if the user quit.
+func pickCommitsFromHistory(branch string, line []string) ([]string, error) {
+	pick := &commitPick{branch: branch, line: map[string]int{}, marked: map[string]bool{}}
+	for i, h := range line {
+		pick.line[h] = i
+	}
+	m, err := runHistory(pick)
+	return m.pick.done, err
+}
+
+// runHistory runs the history view full screen until the user leaves it.
+func runHistory(pick *commitPick) (historyModel, error) {
 	rows, err := loadGraph()
 	if err != nil {
-		return nil, err
+		return historyModel{}, err
 	}
 	tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
 	if err != nil {
-		return nil, fmt.Errorf("the history view needs a terminal: %w", err)
+		return historyModel{}, fmt.Errorf("the history view needs a terminal: %w", err)
 	}
 	defer tty.Close()
 
@@ -61,13 +90,14 @@ func pickFromHistory() (*graphCommit, error) {
 	// terminal for it (which stalls in terminals that don't answer).
 	r.SetHasDarkBackground(true)
 	m := newHistoryModel(rows, r, where)
+	m.pick = pick
 	p := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion(),
 		tea.WithInput(tty), tea.WithOutput(tty))
 	final, err := p.Run()
 	if err != nil {
-		return nil, err
+		return historyModel{}, err
 	}
-	return final.(historyModel).chosen, nil
+	return final.(historyModel), nil
 }
 
 func newHistoryModel(rows []graphRow, r *lipgloss.Renderer, where string) historyModel {
@@ -89,6 +119,7 @@ func newHistoryModel(rows []graphRow, r *lipgloss.Renderer, where string) histor
 		focused:  r.NewStyle().Foreground(lipgloss.Color("6")),
 		title:    r.NewStyle().Bold(true),
 		file:     r.NewStyle().Bold(true).Foreground(lipgloss.Color("3")),
+		mark:     r.NewStyle().Bold(true).Foreground(lipgloss.Color("2")),
 	}
 	for _, c := range laneColors {
 		m.st.lanes = append(m.st.lanes, r.NewStyle().Foreground(lipgloss.Color(c)))
@@ -171,8 +202,7 @@ func (m historyModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case "[":
 				m.jumpToFile(-1)
 			case "enter":
-				m.chosen = m.current()
-				return m, tea.Quit
+				return m.enter()
 			}
 			return m, nil
 		}
@@ -183,8 +213,9 @@ func (m historyModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "right", "l":
 			m.inDiff = true
 		case "enter":
-			m.chosen = m.current()
-			return m, tea.Quit
+			return m.enter()
+		case " ":
+			m.toggleMark()
 		case "up", "k":
 			m.move(-1)
 		case "down", "j":
@@ -249,6 +280,55 @@ func (m *historyModel) jumpToFile(dir int) {
 }
 
 func (m *historyModel) current() *graphCommit { return m.rows[m.commits[m.sel]].Commit }
+
+// enter chooses the selected commit, or when marking commits, checks the
+// marks and finishes.
+func (m historyModel) enter() (tea.Model, tea.Cmd) {
+	if m.pick == nil {
+		m.chosen = m.current()
+		return m, tea.Quit
+	}
+	var at []int
+	for h := range m.pick.marked {
+		at = append(at, m.pick.line[h])
+	}
+	sort.Ints(at)
+	switch {
+	case len(at) < 2:
+		m.note = "mark at least 2 commits to combine (Space marks the selected one)"
+	case at[len(at)-1]-at[0]+1 != len(at):
+		m.note = "the marked commits must be next to each other, with nothing in between"
+	default:
+		line := make([]string, len(m.pick.line))
+		for h, i := range m.pick.line {
+			line[i] = h
+		}
+		m.pick.done = line[at[0] : at[len(at)-1]+1]
+		return m, tea.Quit
+	}
+	return m, nil
+}
+
+// toggleMark marks or unmarks the selected commit when marking commits.
+func (m *historyModel) toggleMark() {
+	if m.pick == nil {
+		return
+	}
+	h := m.current().Hash
+	switch {
+	case m.pick.marked[h]:
+		delete(m.pick.marked, h)
+	case !m.onLine(h):
+		m.note = "only commits on " + m.pick.branch + "'s own line can be combined"
+	default:
+		m.pick.marked[h] = true
+	}
+}
+
+func (m *historyModel) onLine(hash string) bool {
+	_, ok := m.pick.line[hash]
+	return ok
+}
 
 func (m *historyModel) move(by int) {
 	m.sel = max(0, min(len(m.commits)-1, m.sel+by))
@@ -327,6 +407,10 @@ func (m historyModel) View() string {
 	h := m.listHeight()
 
 	header := m.st.header.Render(" sg history") + m.st.dim.Render(" · "+m.where)
+	if m.pick != nil {
+		header = m.st.header.Render(" sg cc") + m.st.dim.Render(" · combine commits on "+m.pick.branch+" · ") +
+			m.st.mark.Render(fmt.Sprintf("%d marked", len(m.pick.marked)))
+	}
 
 	var list []string
 	for i := m.offset; i < min(len(m.rows), m.offset+h); i++ {
@@ -343,6 +427,9 @@ func (m historyModel) View() string {
 	footer := " ↑↓ move · → see changes · Tab next branch · / search · n next · Enter go there · q quit"
 	if m.inDiff {
 		footer = " ↑↓ scroll · ] [ next/previous file · ← back to commits · Enter go there · q quit"
+	}
+	if m.pick != nil {
+		footer = " Space mark · ↑↓ move · → see changes · / search · Enter combine the marked commits · q cancel"
 	}
 	if m.searching {
 		footer = " /" + m.query + "█"
@@ -379,9 +466,16 @@ func (m historyModel) renderRow(i, w int) string {
 
 	c := row.Commit
 	var labels, plainLabels string
+	if m.pick != nil && m.pick.marked[c.Hash] {
+		labels, plainLabels = m.st.mark.Render("✓ "), "✓ "
+	}
 	for i, b := range c.Branches {
 		labels += m.branchStyle(c.BranchColors[i]).Bold(true).Render("["+b+"]") + " "
 		plainLabels += "[" + b + "] "
+	}
+	subject := c.Subject
+	if m.pick != nil && !m.onLine(c.Hash) {
+		subject = m.st.dim.Render(subject) // can't be combined: not on the branch's line
 	}
 	age := c.Age
 	if selected {
@@ -390,7 +484,7 @@ func (m historyModel) renderRow(i, w int) string {
 		pad := strings.Repeat(" ", max(0, w-ansi.StringWidth(text)-len(age)-1))
 		return m.st.selected.Render(text + pad + age + " ")
 	}
-	text := " " + graph.String() + " " + labels + c.Subject
+	text := " " + graph.String() + " " + labels + subject
 	text = ansi.Truncate(text, w-len(age)-2, "…")
 	pad := strings.Repeat(" ", max(0, w-ansi.StringWidth(text)-len(age)-1))
 	return text + pad + m.st.dim.Render(age)

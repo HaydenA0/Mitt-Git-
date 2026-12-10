@@ -193,11 +193,11 @@ On an old commit, `sg dp` cuts its branch back to that commit, dropping the comm
 ### `sg cc`: combine commits
 
 ```sh
-sg cc       # pick the commits with fzf (Tab marks several)
+sg cc       # mark the commits in the history view (Space marks, Enter combines)
 sg cc 3     # combine the last 3
 ```
 
-The commits must be next to each other. You type a new message (Enter keeps the oldest one's), and the original messages are listed in the new commit's description. Later commits keep their exact content and authors, and your files aren't touched. It keeps a backup and prints the undo command.
+The commits must be next to each other on the current branch: other branches' commits are dimmed, and Enter explains if the marks don't fit. You type a new message (Enter keeps the oldest one's), and the original messages are listed in the new commit's description. Later commits keep their exact content and authors, and your files aren't touched. It keeps a backup and prints the undo command.
 
 ### `sg blame`
 

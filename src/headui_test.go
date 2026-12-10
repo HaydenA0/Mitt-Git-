@@ -238,3 +238,49 @@ func TestDiffPanel(t *testing.T) {
 		t.Error("moving to another commit should show its details from the top")
 	}
 }
+
+// TestHistoryPickMode marks commits for sg cc: only main's own line can be
+// marked, and Enter only finishes with 2+ commits next to each other.
+func TestHistoryPickMode(t *testing.T) {
+	testRepo(t)
+	rows, err := loadGraph()
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := strings.Fields(gitT(t, "rev-list", "--first-parent", "main"))
+	m := newHistoryModel(rows, lipgloss.NewRenderer(io.Discard), "On main")
+	m.pick = &commitPick{branch: "main", line: map[string]int{}, marked: map[string]bool{}}
+	for i, h := range line {
+		m.pick.line[h] = i
+	}
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 20})
+	m = next.(historyModel)
+	subject := func() string { return m.current().Subject }
+
+	m = press(m, "up", " ") // X1 is on fix, not main's line
+	if subject() != "X1" || len(m.pick.marked) != 0 || !strings.Contains(m.note, "main's own line") {
+		t.Errorf("marking X1: on %q, marked %d, note %q", subject(), len(m.pick.marked), m.note)
+	}
+	m = press(m, "down", " ", "enter") // just E
+	if m.pick.done != nil || !strings.Contains(m.note, "at least 2") {
+		t.Errorf("one mark: done %v, note %q", m.pick.done, m.note)
+	}
+	// List order: X1, E, D, merge, F2, F1 (feature's), C, ... Mark C too:
+	// D and the merge sit between E and C on main's line.
+	m = press(m, "down", "down", "down", "down", "down", " ", "enter")
+	if m.pick.done != nil || !strings.Contains(m.note, "next to each other") {
+		t.Errorf("gap: done %v, note %q", m.pick.done, m.note)
+	}
+	if s := screen(m); !strings.Contains(s, "✓") || !strings.Contains(s, "2 marked") {
+		t.Errorf("marks should show:\n%s", s)
+	}
+	if subject() != "C" {
+		t.Fatalf("expected to be on C, on %q", subject())
+	}
+	m = press(m, " ")                                       // unmark C
+	m = press(m, "up", "up", "up", " ", "up", " ", "enter") // mark the merge and D: E, D, merge
+	want := []string{line[0], line[1], line[2]}
+	if strings.Join(m.pick.done, ",") != strings.Join(want, ",") {
+		t.Errorf("picked %v, want E, D and the merge (newest first) %v", m.pick.done, want)
+	}
+}

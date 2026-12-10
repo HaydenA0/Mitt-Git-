@@ -192,40 +192,6 @@ func tipBranch(c *graphCommit, cur, home string) string {
 	return ""
 }
 
-// pickCommits opens fzf on the commits of from (newest first), showing only
-// their messages with the full commit in a preview panel, and returns the
-// short hashes picked. Extra fzf options are passed through.
-func pickCommits(from, prompt, query string, multi bool, extra ...string) ([]string, error) {
-	here, _ := gitOutput(".", "rev-parse", "--short", "HEAD")
-	// Each line is "<hash>\t<message>  (<age>)"; fzf hides the hash but
-	// hands it back with the pick and to the preview.
-	out, err := gitOutput(".", "log", "--first-parent", "--format=%h%x09%s  "+dim+"(%cr)"+reset, from)
-	if err != nil || out == "" {
-		return nil, err
-	}
-	lines := strings.Split(out, "\n")
-	for i, l := range lines {
-		if strings.HasPrefix(l, here+"\t") {
-			lines[i] = l + "  " + yellow + "← you are here" + reset
-		}
-	}
-	opts := append([]string{"--ansi", "--delimiter=\t", "--with-nth=2..", "--height=80%",
-		"--preview", commitPreview, "--preview-window=right,55%,wrap"}, extra...)
-	picked, err := fzf(lines, prompt, query, multi, opts...)
-	if err != nil {
-		return nil, err
-	}
-	for i, p := range picked {
-		picked[i], _, _ = strings.Cut(p, "\t")
-	}
-	return picked, nil
-}
-
-// commitPreview is fzf's preview command for a commit line ({1} is its
-// hash): the full message, who made it and when, and the files it changed.
-const commitPreview = `git show --color=always --stat --date=format:'%d %b %Y, %H:%M' ` +
-	`--format='%C(bold)%s%C(reset)%n%+b%n%C(dim)%an · %ar (%ad) · %h%C(reset)' {1}`
-
 // describeHead describes the old commit HEAD is on, e.g.
 // `1a2b3c4 "fix login" (3 commits behind main)`.
 func describeHead() string {

@@ -11,7 +11,7 @@ import (
 
 // cmdCompressCommits implements `sg cc [n]`: combine commits that are next to
 // each other on the current branch into one, with a new message. With no
-// argument fzf picks them; `sg cc 3` combines the last 3.
+// argument they're marked in the history view; `sg cc 3` combines the last 3.
 //
 // Combining commits doesn't change the end result, so sg rebuilds the history
 // directly (git commit-tree) instead of rebasing: commits after the combined
@@ -52,18 +52,11 @@ func cmdCompressCommits(args []string) error {
 		}
 		picked = history[:n]
 	} else {
-		short, err := pickCommits(branch, "combine", "", true,
-			"--header", "Tab: select the commits to combine (next to each other) · Enter: confirm · Esc: cancel")
-		if err != nil || len(short) == 0 {
+		chosen, err := pickCommitsFromHistory(branch, history)
+		if err != nil || len(chosen) == 0 {
 			return err
 		}
-		for _, s := range short {
-			full, err := gitOutput(".", "rev-parse", s)
-			if err != nil {
-				return err
-			}
-			picked = append(picked, full)
-		}
+		picked = chosen
 	}
 
 	newest, oldest, err := contiguousRange(history, picked)

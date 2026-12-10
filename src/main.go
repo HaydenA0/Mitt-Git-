@@ -28,7 +28,7 @@ commands:
                             (no commit: full-screen history to pick from)
   dp                        drop the commits after the one you moved to
   cc [n]                    combine commits next to each other into one
-                            (no n: pick with fzf, n: the last n commits)
+                            (no n: mark them in the history view, n: the last n commits)
   merge <from> [to <into>]  merge a branch into another (default: into the current one;
                             sg merge to main merges the current branch into main);
                             conflicts open the merge panel
