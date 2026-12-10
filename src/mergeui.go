@@ -50,6 +50,9 @@ type mergeModel struct {
 
 type editorDoneMsg struct{ err error }
 
+// mergePanel is how decisions are asked for (tests swap it out).
+var mergePanel = runMergePanel
+
 // runMergePanel opens the merge panel full screen and returns once the user
 // finishes or quits.
 func runMergePanel(p *mergePlan) (mergeResult, error) {
@@ -146,9 +149,15 @@ func (m mergeModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "pgdown", "ctrl+d":
 			m.scroll += m.paneHeight() / 2
 		case "F":
-			if n := m.plan.undecided(); n > 0 {
+			switch n := m.plan.undecided(); {
+			case m.plan.Restore && n > 0:
+				m.note = fmt.Sprintf("decide every clash first (%s left), or q to keep your work set aside, untouched", plural(n, "clash"))
+			case m.plan.Restore:
+				m.result = mergeResult{finished: true}
+				return m, tea.Quit
+			case n > 0:
 				m.input = inputConfirmPartial
-			} else {
+			default:
 				m.input, m.text = inputMessage, ""
 			}
 		}
@@ -369,6 +378,9 @@ func (m mergeModel) View() string {
 	p := m.plan
 	left := p.undecided()
 	header := m.st.header.Render(" sg merge") + m.st.dim.Render(fmt.Sprintf(" · %s → %s · ", p.From, p.Into))
+	if p.Restore {
+		header = m.st.header.Render(" sg restore") + m.st.dim.Render(fmt.Sprintf(" · your unfinished work on %s · ", p.Into))
+	}
 	if left > 0 {
 		header += m.st.open.Render(fmt.Sprintf("%s left", plural(left, "conflict"))) + m.st.dim.Render(fmt.Sprintf(" of %d", p.conflicts()))
 	} else {
@@ -451,8 +463,8 @@ func (m mergeModel) conflictLines(w int) []string {
 	}
 	decision := map[choice]string{
 		undecided:  m.st.open.Render("undecided") + m.st.dim.Render(hint),
-		takeYours:  m.st.chosen.Render("keep " + m.plan.Into + "'s version (yours)"),
-		takeTheirs: m.st.chosen.Render("take " + m.plan.From + "'s version (theirs)"),
+		takeYours:  m.st.chosen.Render("keep " + m.plan.Yours),
+		takeTheirs: m.st.chosen.Render("take " + m.plan.Theirs),
 		takeBoth:   m.st.chosen.Render("keep both: yours, then theirs"),
 		takeEdited: m.st.chosen.Render("your own edit"),
 	}[b.Choice]
@@ -469,8 +481,8 @@ func (m mergeModel) conflictLines(w int) []string {
 			return "kept, with changes"
 		}
 		out = append(out,
-			m.side(b, takeYours, "← "+m.plan.Into+" (yours): "+describe(f.OursOID, f.OursMode)),
-			m.side(b, takeTheirs, "→ "+m.plan.From+" (theirs): "+describe(f.TheirsOID, f.TheirsMode)))
+			m.side(b, takeYours, "← "+m.plan.Yours+": "+describe(f.OursOID, f.OursMode)),
+			m.side(b, takeTheirs, "→ "+m.plan.Theirs+": "+describe(f.TheirsOID, f.TheirsMode)))
 	} else {
 		before, after := m.context(f, b)
 		for _, l := range before {
@@ -478,7 +490,7 @@ func (m mergeModel) conflictLines(w int) []string {
 		}
 		col := max(10, (w-3)/2)
 		ours, theirs := splitLines(b.Ours), splitLines(b.Theirs)
-		out = append(out, m.st.title.Render(pad(m.plan.Into+" (yours)", col))+" │ "+m.st.title.Render(m.plan.From+" (theirs)"))
+		out = append(out, m.st.title.Render(pad(m.plan.Yours, col))+" │ "+m.st.title.Render(m.plan.Theirs))
 		for i := 0; i < max(len(ours), len(theirs), 1); i++ {
 			l, r := "", ""
 			if i < len(ours) {

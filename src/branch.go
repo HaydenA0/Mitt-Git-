@@ -64,6 +64,10 @@ func cmdSwitchBranch(args []string) error {
 		return err
 	}
 	if name == cur {
+		// Work set aside here whose restore was put off: try again.
+		if ref, ok := restorableAutosave(name); ok {
+			return restoreOnArrival(ref, name)
+		}
 		fmt.Printf("already on %s\n", name)
 		return nil
 	}
@@ -128,7 +132,18 @@ func switchTo(cur, name string, detach, carry bool) error {
 
 	switch {
 	case stashed && carry:
-		if !restoreStash("stash@{0}") {
+		done, err := restoreWork("stash@{0}", name)
+		if err != nil {
+			return err
+		}
+		if !done {
+			// Put off: keep the changes set aside for the branch they came from.
+			if cur != "" {
+				relabelStash(autosavePrefix + cur)
+				fmt.Printf("%sYour changes weren't brought along: they're set aside on %s again (sg sb %s to get them back).%s\n", yellow, cur, cur, reset)
+			} else {
+				fmt.Printf("%sYour changes weren't brought along: they're kept in git stash list as sg-carry.%s\n", yellow, reset)
+			}
 			return nil
 		}
 		fmt.Printf("brought %s along\n", plural(n, "uncommitted change"))
@@ -138,9 +153,23 @@ func switchTo(cur, name string, detach, carry bool) error {
 		fmt.Printf("%s  If you forgot to commit, go back and sg commit. To bring changes along instead, use -carry.%s\n", dim, reset)
 	}
 	if !detach && !(stashed && carry) {
-		if ref, ok := restorableAutosave(name); ok && restoreStash(ref) {
-			fmt.Printf("restored your unfinished work on %s\n", name)
+		if ref, ok := restorableAutosave(name); ok {
+			return restoreOnArrival(ref, name)
 		}
+	}
+	return nil
+}
+
+// restoreOnArrival puts a branch's set-aside work back, saying what happened.
+func restoreOnArrival(ref, branch string) error {
+	done, err := restoreWork(ref, branch)
+	if err != nil {
+		return err
+	}
+	if done {
+		fmt.Printf("restored your unfinished work on %s\n", branch)
+	} else {
+		fmt.Printf("%sYour unfinished work is still set aside, untouched. Run sg sb %s again when you're ready to decide.%s\n", yellow, branch, reset)
 	}
 	return nil
 }
@@ -235,16 +264,6 @@ func restorableAutosave(branch string) (string, bool) {
 	return "", false
 }
 
-// restoreStash pops a stash entry, warning (and keeping the entry) on conflicts.
-func restoreStash(ref string) bool {
-	if err := git(".", "stash", "pop", "--quiet", ref); err != nil {
-		fmt.Printf("%s! some changes clashed with this branch: fix the files marked with <<<<<<<.%s\n", red, reset)
-		fmt.Printf("%s  A copy is still kept in git stash list.%s\n", dim, reset)
-		return false
-	}
-	return true
-}
-
 // findAutosave returns the stash ref (e.g. "stash@{2}") holding the newest
 // unfinished work set aside for branch.
 func findAutosave(branch string) (string, bool) {
@@ -255,21 +274,32 @@ func findAutosave(branch string) (string, bool) {
 // autosaves maps each branch with work set aside to its newest stash ref.
 func autosaves() map[string]string {
 	refs := map[string]string{}
-	out, err := gitOutput(".", "stash", "list", "--format=%gd%x09%s")
+	out, err := gitOutput(".", "stash", "list", "--format=%gd%x09%gs")
 	if err != nil || out == "" {
 		return refs
 	}
 	for _, line := range strings.Split(out, "\n") {
-		ref, subject, _ := strings.Cut(line, "\t")
-		// subject looks like "On feature: sg-autosave: feature"
-		if i := strings.Index(subject, ": "+autosavePrefix); i >= 0 {
-			branch := subject[i+2+len(autosavePrefix):]
+		ref, label, _ := strings.Cut(line, "\t")
+		if branch, ok := strings.CutPrefix(stashMessage(label), autosavePrefix); ok {
 			if _, seen := refs[branch]; !seen {
 				refs[branch] = ref
 			}
 		}
 	}
 	return refs
+}
+
+// stashMessage gets the message from a stash's label in git stash list,
+// which is "On <branch>: <message>" for a stash push but just the message
+// for an entry sg stored under a new label.
+func stashMessage(label string) string {
+	if strings.HasPrefix(label, "sg-") {
+		return label
+	}
+	if _, msg, ok := strings.Cut(label, ": "); ok {
+		return msg
+	}
+	return label
 }
 
 func branchExists(name string) bool {

@@ -69,14 +69,14 @@ func cmdEnd(args []string) error {
 // printSgStashes lists the stashes sg created, which are kept as normal git
 // stashes, and how to restore them with plain git.
 func printSgStashes() {
-	out, err := gitOutput(".", "stash", "list", "--format=%gd%x09%s")
+	out, err := gitOutput(".", "stash", "list", "--format=%gd%x09%gs")
 	if err != nil || out == "" {
 		return
 	}
 	var lines []string
 	for _, line := range strings.Split(out, "\n") {
 		ref, subject, _ := strings.Cut(line, "\t")
-		_, msg, _ := strings.Cut(subject, ": ") // drop git's "On <branch>: "
+		msg := stashMessage(subject)
 		switch {
 		case strings.HasPrefix(msg, autosavePrefix):
 			b := strings.TrimPrefix(msg, autosavePrefix)

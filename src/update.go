@@ -122,20 +122,30 @@ func updateCurrent(b string) (bool, error) {
 	}
 
 	if ahead == 0 {
-		// Fast-forward, keeping uncommitted changes on top.
+		// Fast-forward, keeping uncommitted changes on top. They're set aside
+		// as this branch's unfinished work, so if putting them back is put
+		// off, sg sb <branch> tries again.
 		if dirty != "" {
-			if err := git(".", "stash", "push", "--quiet", "--include-untracked", "-m", "sg-update"); err != nil {
+			if err := git(".", "stash", "push", "--quiet", "--include-untracked", "-m", autosavePrefix+b); err != nil {
 				return false, err
 			}
 		}
-		err := git(".", "merge", "--ff-only", "--quiet", upstream)
-		if dirty != "" && !restoreStash("stash@{0}") {
-			return false, err
-		}
-		if err != nil {
+		if err := git(".", "merge", "--ff-only", "--quiet", upstream); err != nil {
+			if dirty != "" {
+				git(".", "stash", "pop", "--quiet") // same commit as before: can't clash
+			}
 			return false, err
 		}
 		fmt.Printf("%s: pulled %s\n", b, plural(behind, "new commit"))
+		if dirty != "" {
+			done, err := restoreWork("stash@{0}", b)
+			if err != nil {
+				return false, err
+			}
+			if !done {
+				fmt.Printf("%sYour uncommitted changes clash with the new commits, so they're set aside, untouched. Run sg sb %s when you're ready to decide.%s\n", yellow, b, reset)
+			}
+		}
 		return true, nil
 	}
 

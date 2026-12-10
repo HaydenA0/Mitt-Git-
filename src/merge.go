@@ -80,6 +80,8 @@ func (f *mergeFile) blocks() []*mergeBlock {
 type mergePlan struct {
 	From, Into       string // as named by the user
 	FromRev, IntoRev string
+	Yours, Theirs    string // how the panel names the two sides
+	Restore          bool   // putting set-aside work back (restore.go), not a merge
 	Tree             string // merge result, with conflict markers in conflicted files
 	Files            []*mergeFile
 	AutoMerged       int // files merged without conflicts
@@ -252,7 +254,7 @@ func mergeInto(from, into string, force bool, resume string) (bool, error) {
 		return true, nil
 	}
 
-	result, err := runMergePanel(plan)
+	result, err := mergePanel(plan)
 	if err != nil {
 		return false, err
 	}
@@ -275,7 +277,17 @@ func mergeInto(from, into string, force bool, resume string) (bool, error) {
 
 // planMerge works out the merge of fromRev into intoRev in memory.
 func planMerge(from, into, fromRev, intoRev string) (*mergePlan, error) {
-	out, err := exec.Command("git", "merge-tree", "--write-tree", "-z", intoRev, fromRev).Output()
+	return planMergeOn(from, into, fromRev, intoRev, "")
+}
+
+// planMergeOn is planMerge with the common ancestor given (base), instead of
+// worked out by git.
+func planMergeOn(from, into, fromRev, intoRev, base string) (*mergePlan, error) {
+	args := []string{"merge-tree", "--write-tree", "-z"}
+	if base != "" {
+		args = append(args, "--merge-base="+base)
+	}
+	out, err := exec.Command("git", append(args, intoRev, fromRev)...).Output()
 	var exit *exec.ExitError
 	if err != nil && !(errors.As(err, &exit) && exit.ExitCode() == 1) {
 		return nil, errors.New("git merge-tree failed")
@@ -283,7 +295,8 @@ func planMerge(from, into, fromRev, intoRev string) (*mergePlan, error) {
 	// Output: tree NUL, then "<mode> <oid> <stage>\t<path>" NUL per conflicted
 	// stage, an empty entry, then messages.
 	parts := strings.Split(string(out), "\x00")
-	p := &mergePlan{From: from, Into: into, FromRev: fromRev, IntoRev: intoRev, Tree: parts[0]}
+	p := &mergePlan{From: from, Into: into, FromRev: fromRev, IntoRev: intoRev, Tree: parts[0],
+		Yours: into + " (yours)", Theirs: from + " (theirs)"}
 
 	type stage struct{ mode, oid string }
 	stages := map[string]map[string]stage{}
@@ -472,42 +485,10 @@ func (p *mergePlan) result(f *mergeFile) (content string, deleted bool, mode str
 // tree beyond moving the branch: a real merge commit when complete, otherwise
 // a normal commit so the remaining conflicts come back next time.
 func (p *mergePlan) finish(msg string, complete bool) error {
-	gitDir, err := gitOutput(".", "rev-parse", "--absolute-git-dir")
+	tree, notes, err := p.resultTree()
 	if err != nil {
 		return err
 	}
-	index := filepath.Join(gitDir, ".sg", "merge-index")
-	os.MkdirAll(filepath.Dir(index), 0o755)
-	os.Remove(index)
-	defer os.Remove(index)
-	env := []string{"GIT_INDEX_FILE=" + index}
-
-	if _, err := gitEnv(env, "", "read-tree", p.Tree); err != nil {
-		return err
-	}
-	var notes []string
-	for _, f := range p.Files {
-		content, deleted, mode, fileNotes := p.result(f)
-		notes = append(notes, fileNotes...)
-		if deleted {
-			if _, err := gitEnv(env, "", "update-index", "--force-remove", "--", f.Path); err != nil {
-				return err
-			}
-			continue
-		}
-		oid, err := gitEnv(env, content, "hash-object", "-w", "--stdin")
-		if err != nil {
-			return err
-		}
-		if _, err := gitEnv(env, "", "update-index", "--add", "--cacheinfo", mode+","+oid+","+f.Path); err != nil {
-			return err
-		}
-	}
-	tree, err := gitEnv(env, "", "write-tree")
-	if err != nil {
-		return err
-	}
-
 	if len(notes) > 0 {
 		msg += "\n\nNotes from the merge:\n- " + strings.Join(notes, "\n- ")
 	}
@@ -522,6 +503,50 @@ func (p *mergePlan) finish(msg string, complete bool) error {
 	if err := moveBranch(p.Into, p.IntoRev, commit); err != nil {
 		return err
 	}
+	return p.settle(complete)
+}
+
+// resultTree writes the merge result as decided so far as a tree, returning
+// it and the comments made.
+func (p *mergePlan) resultTree() (string, []string, error) {
+	gitDir, err := gitOutput(".", "rev-parse", "--absolute-git-dir")
+	if err != nil {
+		return "", nil, err
+	}
+	index := filepath.Join(gitDir, ".sg", "merge-index")
+	os.MkdirAll(filepath.Dir(index), 0o755)
+	os.Remove(index)
+	defer os.Remove(index)
+	env := []string{"GIT_INDEX_FILE=" + index}
+
+	if _, err := gitEnv(env, "", "read-tree", p.Tree); err != nil {
+		return "", nil, err
+	}
+	var notes []string
+	for _, f := range p.Files {
+		content, deleted, mode, fileNotes := p.result(f)
+		notes = append(notes, fileNotes...)
+		if deleted {
+			if _, err := gitEnv(env, "", "update-index", "--force-remove", "--", f.Path); err != nil {
+				return "", nil, err
+			}
+			continue
+		}
+		oid, err := gitEnv(env, content, "hash-object", "-w", "--stdin")
+		if err != nil {
+			return "", nil, err
+		}
+		if _, err := gitEnv(env, "", "update-index", "--add", "--cacheinfo", mode+","+oid+","+f.Path); err != nil {
+			return "", nil, err
+		}
+	}
+	tree, err := gitEnv(env, "", "write-tree")
+	return tree, notes, err
+}
+
+// settle tidies up after a merge is written: a complete one forgets its
+// saved decisions; a partial one remembers settled text (see below).
+func (p *mergePlan) settle(complete bool) error {
 	if complete {
 		os.Remove(p.stateFile)
 		return nil

@@ -16,7 +16,7 @@ Shows differences for a specific file or all modified files.
 sg nb nameitwhatyouwant
 New Branch: creates a new branch and switches to it immediately.
 sg sb main
-Switch Branch: switches to an existing branch.
+Switch Branch: switches to an existing branch. Uncommitted work is set aside for the branch you leave and put back when you return (-carry brings it along instead). If the branch's code changed meanwhile and the work clashes with it, the merge panel opens right away: your files are only written once every clash is decided, and q keeps the work set aside, untouched (sg sb on the same branch tries again).
 sg db nameitwhatyouwant
 Delete Branch: deletes the specified branch.
 sg head (also sg go, sg to)
