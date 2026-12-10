@@ -44,6 +44,8 @@ sg connect repo.link
 Connects the repo to GitHub (or any remote), checking the link works before saving it. Run it again with a new link to change it; with no link it shows where the repo is connected.
 sg push
 Pressing Tab opens fzf to select which branch you want to push.
+sg push -force
+After rewriting pushed history (sg dp, sg cc, sg merge -forcecopy), replaces the old commits on the remote. It lists what leaves the remote and asks first, and it only ever removes commits your branch once had: if someone else pushed in the meantime it refuses and shows how to bring their commits in first. Until then, sg update won't pull the old commits back in.
 sg update
 Pressing Tab opens fzf to choose a branch, or type all (or '*' in quotes) for all, to pull in all commits from GitHub and manage any conflicts. With no branch it updates the current one.
 sg track / sg untrack

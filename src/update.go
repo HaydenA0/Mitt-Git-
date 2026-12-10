@@ -88,7 +88,7 @@ func cmdUpdate(args []string) error {
 // working tree: a fast-forward, or a merge if it has no conflicts.
 func updateBranch(b string) error {
 	upstream, ahead, behind, ok := compareUpstream(b)
-	if !ok || behind == 0 {
+	if !ok || behind == 0 || rewrittenUpdate(b, upstream) {
 		return nil
 	}
 	old, err := gitOutput(".", "rev-parse", "refs/heads/"+b)
@@ -113,7 +113,7 @@ func updateBranch(b string) error {
 // with conflicts was left unfinished in the merge panel.
 func updateCurrent(b string) (bool, error) {
 	upstream, ahead, behind, ok := compareUpstream(b)
-	if !ok || behind == 0 {
+	if !ok || behind == 0 || rewrittenUpdate(b, upstream) {
 		return true, nil
 	}
 	dirty, err := gitOutput(".", "status", "--porcelain")

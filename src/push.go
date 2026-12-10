@@ -11,14 +11,23 @@ import (
 	"strings"
 )
 
-// cmdPush implements `sg push [branch...]`, defaulting to the current branch.
-// The first push sets each branch's upstream, and a repo with no remote asks
-// for a link to connect to first (see sg connect).
+// cmdPush implements `sg push [branch...] [-force]`, defaulting to the
+// current branch. The first push sets each branch's upstream, and a repo
+// with no remote asks for a link to connect to first (see sg connect). With
+// -force, history rewritten here replaces the remote's (see rewrite.go).
 func cmdPush(args []string) error {
 	if err := requireRepo(); err != nil {
 		return err
 	}
-	branches := args
+	force := false
+	var branches []string
+	for _, a := range args {
+		if a == "-force" || a == "--force" {
+			force = true
+		} else {
+			branches = append(branches, a)
+		}
+	}
 	if len(branches) == 0 {
 		cur, err := gitOutput(".", "branch", "--show-current")
 		if err != nil {
@@ -48,7 +57,11 @@ func cmdPush(args []string) error {
 			}
 			remote = fallback
 		}
-		if err := pushBranch(remote, b); err != nil {
+		push := pushBranch
+		if force {
+			push = pushForce
+		}
+		if err := push(remote, b); err != nil {
 			return err
 		}
 	}
@@ -103,7 +116,10 @@ func pushBranch(remote, branch string) error {
 	if err := c.Run(); err != nil {
 		msg := stderr.String()
 		if strings.Contains(msg, "[rejected]") || strings.Contains(msg, "non-fast-forward") {
-			return fmt.Errorf("%s on %s has commits you don't have yet: run sg update first, then push again", branch, remote)
+			if _, rewritten := rewriteLease(branch); rewritten {
+				return fmt.Errorf("you rewrote %s's history here, so %s still has the old commits: sg push -force replaces them", branch, remote)
+			}
+			return fmt.Errorf("%s on %s has commits you don't have yet: run sg update first, then push again (or sg push -force if you rewrote its history on purpose)", branch, remote)
 		}
 		fmt.Fprint(os.Stderr, msg)
 		return fmt.Errorf("pushing %s failed", branch)

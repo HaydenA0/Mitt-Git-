@@ -198,6 +198,7 @@ func cmdDeleteBranch(args []string) error {
 	if err := git(".", "branch", "--quiet", "-D", name); err != nil {
 		return err
 	}
+	clearRewrite(name)
 	if hasSaved {
 		if err := git(".", "stash", "drop", "--quiet", saved); err != nil {
 			return err

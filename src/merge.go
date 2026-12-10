@@ -685,6 +685,7 @@ func forceCopy(from, into, cur string) error {
 	} else if err := git(".", "update-ref", "refs/heads/"+into, fromRev, intoRev); err != nil {
 		return err
 	}
+	noteRewrite(into)
 	fmt.Printf("%s is now a copy of %s %s(undo: %s)%s\n", into, from, dim, undo, reset)
 	return nil
 }

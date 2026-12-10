@@ -146,7 +146,7 @@ func cmdDeletePostHead(args []string) error {
 			if pushed == 1 {
 				verb = "is"
 			}
-			fmt.Printf("%s! %d of these %s already on %s: they stay there, and sg push will be refused until the remote is reset too.%s\n",
+			fmt.Printf("%s! %d of these %s already on %s. Afterwards, sg push -force replaces them there; anyone who already pulled them keeps them.%s\n",
 				red, pushed, verb, upstream, reset)
 		}
 	}
@@ -169,6 +169,7 @@ func cmdDeletePostHead(args []string) error {
 	if err := git(".", "update-ref", "refs/heads/"+home, "HEAD", old); err != nil {
 		return err
 	}
+	noteRewrite(home)
 	if err := switchTo("", home, false, false); err != nil {
 		return err
 	}

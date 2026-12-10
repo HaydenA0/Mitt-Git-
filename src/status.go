@@ -95,6 +95,9 @@ func printBranches() error {
 		if _, ok := saved[r[1]]; ok {
 			note = "  " + yellow + "(unfinished work set aside)" + reset
 		}
+		if _, ok := rewriteLease(r[1]); ok {
+			note += "  " + yellow + "(history rewritten here: sg push -force)" + reset
+		}
 		fmt.Printf("%s%s%s  %s%s\n", mark, name, pad, describeUpstream(r[2], r[3]), note)
 	}
 	return nil

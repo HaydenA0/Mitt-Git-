@@ -21,7 +21,8 @@ commands:
                             -carry brings it along instead)
   db <branch>               delete a branch
   connect [repo link]       connect to GitHub or another remote (no link: show it)
-  push [branch...]          push branches to the remote (default: current branch)
+  push [branch...] [-force] push branches to the remote (default: current branch);
+                            -force replaces history you rewrote (dp, cc, -forcecopy)
   update [branch... | all]  pull in new commits from the remote (default: current branch)
   head, go, to [commit]     move to an earlier commit or a branch
                             (no commit: full-screen history to pick from)

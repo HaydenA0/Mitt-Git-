@@ -139,6 +139,7 @@ func cmdCompressCommits(args []string) error {
 	if err := git(".", "update-ref", "-m", "sg cc", "refs/heads/"+branch, tip, old); err != nil {
 		return err
 	}
+	noteRewrite(branch)
 	short, _ := gitOutput(".", "rev-parse", "--short", combined)
 	fmt.Printf("combined %s into %s %q %s(undo: git reset --keep %s)%s\n",
 		plural(count, "commit"), short, strings.SplitN(msg, "\n", 2)[0], dim, old[:7], reset)
@@ -177,7 +178,7 @@ func warnIfPushed(branch, oldest string) {
 		return
 	}
 	if gitOK(".", "merge-base", "--is-ancestor", oldest, upstream) {
-		fmt.Printf("%s! Some of these are already on %s: it keeps the old commits, and sg push will be refused until the remote is reset too.%s\n",
+		fmt.Printf("%s! Some of these are already on %s. Afterwards, sg push -force replaces them there; anyone who already pulled them keeps them.%s\n",
 			red, upstream, reset)
 	}
 }
