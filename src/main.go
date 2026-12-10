@@ -33,6 +33,8 @@ commands:
                             conflicts open the merge panel
         -force              settle every conflict with <from>'s version
         -forcecopy          make <into> an exact copy of <from> (asks twice)
+  blame <file>              every change to a file, who made it and what changed
+                            (L in the view: who wrote each line)
   diff [path...]            show what sg commit would commit (--stat etc. passed to git)
   completion zsh            print the zsh Tab setup (fzf pickers)
 `
@@ -79,6 +81,8 @@ func main() {
 		err = cmdCompressCommits(args)
 	case "merge":
 		err = cmdMerge(args)
+	case "blame":
+		err = cmdBlame(args)
 	case "diff":
 		err = cmdDiff(args)
 	case "completion":

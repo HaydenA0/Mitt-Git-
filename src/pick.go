@@ -22,7 +22,7 @@ _sg_prev_tab=${$(bindkey '^I')[2]}
 [[ -z $_sg_prev_tab || $_sg_prev_tab == _sg_tab ]] && _sg_prev_tab=expand-or-complete
 _sg_tab() {
   # Only look at the current command, e.g. after "cd src && ".
-  if [[ ${LBUFFER##*[;&|]} =~ '^[[:space:]]*sg[[:space:]]+(track|untrack|t|ut|diff|sb|db|push|update|head|go|to|merge)([[:space:]]|$)' ]]; then
+  if [[ ${LBUFFER##*[;&|]} =~ '^[[:space:]]*sg[[:space:]]+(track|untrack|t|ut|diff|sb|db|push|update|head|go|to|merge|blame)([[:space:]]|$)' ]]; then
     # "sg sb<Tab>" with no space yet: add it, then pick.
     [[ -z $match[2] ]] && LBUFFER+=" "
     local cmd=$match[1] word=${LBUFFER##*[[:space:]]} picked
@@ -63,7 +63,7 @@ func cmdPick(args []string) error {
 			args[0] = "sb" // the same branches you could switch to
 		}
 	}
-	if len(args) == 0 || !slices.Contains([]string{"track", "untrack", "diff", "sb", "db", "push", "update", "head", "merge"}, args[0]) {
+	if len(args) == 0 || !slices.Contains([]string{"track", "untrack", "diff", "sb", "db", "push", "update", "head", "merge", "blame"}, args[0]) {
 		return errors.New("usage: sg __pick track|untrack|diff|sb|db|push|update|head [query]")
 	}
 	if err := requireRepo(); err != nil {
@@ -93,6 +93,8 @@ func cmdPick(args []string) error {
 	switch args[0] {
 	case "diff":
 		cands, err = changedFiles()
+	case "blame":
+		cands, err = committedFiles()
 	case "sb", "db", "push", "update":
 		cands, err = branchCandidates(args[0])
 	default:
@@ -102,7 +104,7 @@ func cmdPick(args []string) error {
 		return err
 	}
 
-	multi := args[0] != "sb" && args[0] != "db"
+	multi := args[0] != "sb" && args[0] != "db" && args[0] != "blame"
 	picked, err := fzf(cands, args[0], query, multi)
 	if err != nil {
 		return err
@@ -182,6 +184,26 @@ func branchCandidates(mode string) ([]string, error) {
 		cands = append(cands, remote...)
 	}
 	return cands, nil
+}
+
+// committedFiles lists the files in the latest commit, relative to the
+// current directory.
+func committedFiles() ([]string, error) {
+	out, err := gitRaw(".", "ls-tree", "-r", "-z", "--name-only", "--full-tree", "HEAD")
+	if err != nil {
+		return nil, err
+	}
+	cwd, err := repoCwd()
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for _, f := range strings.Split(strings.TrimSuffix(out, "\x00"), "\x00") {
+		if rel, err := filepath.Rel(cwd, f); err == nil && f != "" {
+			files = append(files, rel)
+		}
+	}
+	return files, nil
 }
 
 // trackCandidates lists files and directories (not .gitignored) that are

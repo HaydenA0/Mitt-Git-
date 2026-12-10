@@ -50,7 +50,7 @@ sg track / sg untrack
 Tells sg which directory to care about (by default sg doesn't care about nor track anything; sg track . makes it care about the whole project).
 Under the hood, this uses standard .gitignore.
 sg blame file
-Prints all changes, commits, and users who modified that file.
+Opens a full-screen view of every change to that file (following renames), who made it and when, with what each change did to the file beside it, and a summary of who touched it. L switches to who wrote each line; Enter on a line opens the change that wrote it. When piped, it prints the list of changes as text.
 Built-in Rules & Architecture
 Committing after sg head:
 You shouldn't commit directly after moving the head (better to make a new branch). If you do commit, sg prompts you to name the new branch; by default, it names it after the commit you branched from.
