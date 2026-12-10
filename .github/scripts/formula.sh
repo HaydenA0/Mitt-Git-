@@ -25,6 +25,7 @@ class Mitt < Formula
   desc "Git with a safety mitt: simple commands, full-screen history and merges"
   homepage "$repo"
   version "$version"
+  license "MIT"
 
   # mitt needs git 2.40 or newer; the git that comes with macOS is older.
   depends_on "git"

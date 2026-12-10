@@ -78,3 +78,7 @@ mitt needs git 2.40 or newer ([fzf](https://github.com/junegunn/fzf) is optional
 ## Learn more
 
 The **[full guide](docs/README.md)** covers every command, the keys for each full-screen view, how tracking and `.gitignore` work, and how mitt stays plain git underneath.
+
+## License
+
+MIT: see [LICENSE](LICENSE).
