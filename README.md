@@ -35,12 +35,11 @@ You need **Go 1.27+** and **git 2.40+**. [fzf](https://github.com/junegunn/fzf) 
 
 ```sh
 git clone git@github.com:HaydenA0/SimpleGit-SG-.git
-cd SimpleGit-SG-/src
-go build                      # builds ./sg
-ln -s "$PWD/sg" ~/.local/bin/sg   # put it on your PATH (any folder on PATH works)
+cd SimpleGit-SG-
+./install.sh
 ```
 
-Because it's a link, every later `go build` updates the `sg` you run.
+`install.sh` checks the requirements, builds sg, and links it into `~/.local/bin`. Pass a folder to put it somewhere else (`./install.sh /usr/local/bin`). It tells you if that folder isn't on your PATH, and how to set up Tab completion. Because sg is linked rather than copied, updating is `git pull && ./install.sh`, and `./install.sh --uninstall` removes it.
 
 **Tab completion (zsh).** Add this at the end of your `.zshrc`, after any other plugins that use Tab (fzf, fzf-tab):
 
