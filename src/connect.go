@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-// cmdConnect implements `sg connect [repo link]`: with a link, connect the
+// cmdConnect implements `mitt connect [repo link]`: with a link, connect the
 // repo to it (or change the link); without one, show where it's connected.
 func cmdConnect(args []string) error {
 	if err := requireRepo(); err != nil {
@@ -24,7 +24,7 @@ func cmdConnect(args []string) error {
 		_, err := connect(args[0])
 		return err
 	default:
-		return errors.New("usage: sg connect [repo link]")
+		return errors.New("usage: mitt connect [repo link]")
 	}
 }
 
@@ -35,7 +35,7 @@ func showConnection() error {
 	}
 	remotes := strings.Fields(out)
 	if len(remotes) == 0 {
-		fmt.Println("not connected " + dim + "(sg connect <repo link>, e.g. git@github.com:you/project.git)" + reset)
+		fmt.Println("not connected " + dim + "(mitt connect <repo link>, e.g. git@github.com:you/project.git)" + reset)
 		return nil
 	}
 	for _, r := range remotes {

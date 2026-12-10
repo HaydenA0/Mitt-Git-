@@ -5,14 +5,14 @@ import (
 	"os"
 )
 
-const usage = `usage: sg <command> [args]
+const usage = `usage: mitt <command> [args]
 
 commands:
   (no command)              show branch, branches, recent commits and changes
   clone <repo.link> [dir]   clone a repository
   init                      create a repo with a main branch and an initial commit
-                            (in an existing git repo: set sg up, history untouched)
-  end                       remove sg from this repo, leaving plain git as it was
+                            (in an existing git repo: set mitt up, history untouched)
+  end                       remove mitt from this repo, leaving plain git as it was
   commit, c "message"       stage everything tracked and commit it
   track, t [path...]        start tracking paths (no path: show what's tracked)
   untrack, ut <path...>     stop tracking paths (files stay on disk)
@@ -30,13 +30,13 @@ commands:
   cc [n]                    combine commits next to each other into one
                             (no n: mark them in the history view, n: the last n commits)
   merge <from> [to <into>]  merge a branch into another (default: into the current one;
-                            sg merge to main merges the current branch into main);
+                            mitt merge to main merges the current branch into main);
                             conflicts open the merge panel
         -force              settle every conflict with <from>'s version
         -forcecopy          make <into> an exact copy of <from> (asks twice)
   blame <file>              every change to a file, who made it and what changed
                             (L in the view: who wrote each line)
-  diff [path...]            show what sg commit would commit (--stat etc. passed to git)
+  diff [path...]            show what mitt commit would commit (--stat etc. passed to git)
   completion zsh            print the zsh Tab setup (fzf pickers)
 `
 
@@ -44,6 +44,9 @@ func main() {
 	cmd, args := "", []string{}
 	if len(os.Args) > 1 {
 		cmd, args = os.Args[1], os.Args[2:]
+	}
+	if cmd != "help" && cmd != "-h" && cmd != "--help" && cmd != "completion" {
+		migrateFromSg()
 	}
 
 	var err error
@@ -99,7 +102,7 @@ func main() {
 	}
 
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "sg:", err)
+		fmt.Fprintln(os.Stderr, "mitt:", err)
 		os.Exit(1)
 	}
 }

@@ -255,7 +255,7 @@ func (m *blameModel) previousPath(c blameChange) string {
 }
 
 func (m blameModel) View() string {
-	header := m.st.header.Render(" sg blame "+m.file) + m.st.dim.Render(" · "+m.summary)
+	header := m.st.header.Render(" mitt blame "+m.file) + m.st.dim.Render(" · "+m.summary)
 	h := m.paneHeight()
 	var body, footer string
 	if m.lineMode {

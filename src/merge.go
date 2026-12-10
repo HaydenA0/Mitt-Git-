@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-// sg merge works out the whole merge in memory (git merge-tree), so nothing
+// mitt merge works out the whole merge in memory (git merge-tree), so nothing
 // changes until it's finished: quitting halfway, or merging into a branch
 // you're not on, touches no files. Conflicts are settled block by block in
 // the merge panel (mergeui.go). A merge with every conflict decided becomes a
@@ -108,8 +108,8 @@ func (p *mergePlan) conflicts() int {
 	return n
 }
 
-// cmdMerge implements `sg merge <from> [to <into>] [-force | -forcecopy]`.
-// into defaults to the current branch, and `sg merge to <into>` merges the
+// cmdMerge implements `mitt merge <from> [to <into>] [-force | -forcecopy]`.
+// into defaults to the current branch, and `mitt merge to <into>` merges the
 // current branch into another.
 func cmdMerge(args []string) error {
 	mode := ""
@@ -121,7 +121,7 @@ func cmdMerge(args []string) error {
 		case "-forcecopy", "--forcecopy":
 			mode = "forcecopy"
 		case "-gentle", "--gentle":
-			return errors.New("-gentle was dropped: run sg merge without a flag and leave the conflicts undecided to take only the clean parts")
+			return errors.New("-gentle was dropped: run mitt merge without a flag and leave the conflicts undecided to take only the clean parts")
 		default:
 			if strings.HasPrefix(a, "-") {
 				return fmt.Errorf("unknown flag %s (use -force or -forcecopy)", a)
@@ -129,15 +129,15 @@ func cmdMerge(args []string) error {
 			names = append(names, a)
 		}
 	}
-	usage := errors.New("usage: sg merge <from branch> [to <into branch>] [-force | -forcecopy]")
+	usage := errors.New("usage: mitt merge <from branch> [to <into branch>] [-force | -forcecopy]")
 	if len(names) > 0 && names[0] == "to" {
-		names = append([]string{""}, names...) // "sg merge to main": from the current branch
+		names = append([]string{""}, names...) // "mitt merge to main": from the current branch
 	}
 	switch {
 	case len(names) == 2 && names[1] == "to":
-		return fmt.Errorf("name the branch after to: %s", strings.Join(strings.Fields("sg merge "+names[0]+" to <branch>"), " "))
+		return fmt.Errorf("name the branch after to: %s", strings.Join(strings.Fields("mitt merge "+names[0]+" to <branch>"), " "))
 	case len(names) == 2:
-		return fmt.Errorf("say where it goes with to: sg merge %s to %s", names[0], names[1])
+		return fmt.Errorf("say where it goes with to: mitt merge %s to %s", names[0], names[1])
 	case len(names) == 3 && names[1] != "to", len(names) != 1 && len(names) != 3:
 		return usage
 	}
@@ -145,7 +145,7 @@ func cmdMerge(args []string) error {
 		return err
 	}
 	if mergeInProgress() {
-		return errors.New("a merge is already in progress: fix the conflicts, then sg commit (or git merge --abort)")
+		return errors.New("a merge is already in progress: fix the conflicts, then mitt commit (or git merge --abort)")
 	}
 	cur, err := gitOutput(".", "branch", "--show-current")
 	if err != nil {
@@ -157,12 +157,12 @@ func cmdMerge(args []string) error {
 	}
 	if from == "" {
 		if cur == "" {
-			return errors.New("you're on an old commit, not a branch: name the branch to merge (sg merge <from> to <into>)")
+			return errors.New("you're on an old commit, not a branch: name the branch to merge (mitt merge <from> to <into>)")
 		}
 		from = cur
 	}
 	if into == "" {
-		return errors.New("you're on an old commit, not a branch: name the branch to merge into (sg merge <from> to <into>)")
+		return errors.New("you're on an old commit, not a branch: name the branch to merge into (mitt merge <from> to <into>)")
 	}
 	if !branchExists(into) {
 		return fmt.Errorf("no branch named %s", into)
@@ -179,10 +179,10 @@ func cmdMerge(args []string) error {
 	}
 	if into == cur {
 		if dirty, _ := gitOutput(".", "status", "--porcelain"); dirty != "" {
-			return fmt.Errorf("you have uncommitted changes on %s: commit them first (sg c), then sg merge", into)
+			return fmt.Errorf("you have uncommitted changes on %s: commit them first (mitt c), then mitt merge", into)
 		}
 	}
-	_, err = mergeInto(from, into, mode == "force", "sg merge "+from+" to "+into)
+	_, err = mergeInto(from, into, mode == "force", "mitt merge "+from+" to "+into)
 	return err
 }
 
@@ -368,7 +368,7 @@ func planMergeOn(from, into, fromRev, intoRev, base string) (*mergePlan, error) 
 	if err != nil {
 		return nil, err
 	}
-	p.stateFile = filepath.Join(gitDir, ".sg", "merge", strings.ReplaceAll(from+".."+into, "/", "%")+".json")
+	p.stateFile = filepath.Join(gitDir, ".mitt", "merge", strings.ReplaceAll(from+".."+into, "/", "%")+".json")
 	p.load()
 	return p, nil
 }
@@ -376,7 +376,7 @@ func planMergeOn(from, into, fromRev, intoRev, base string) (*mergePlan, error) 
 // diff3Segments merges three versions of a text file and splits the result
 // into agreed text and conflict blocks.
 func diff3Segments(ours, base, theirs string) ([]mergeSegment, error) {
-	dir, err := os.MkdirTemp("", "sg-merge-")
+	dir, err := os.MkdirTemp("", "mitt-merge-")
 	if err != nil {
 		return nil, err
 	}
@@ -513,7 +513,7 @@ func (p *mergePlan) resultTree() (string, []string, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	index := filepath.Join(gitDir, ".sg", "merge-index")
+	index := filepath.Join(gitDir, ".mitt", "merge-index")
 	os.MkdirAll(filepath.Dir(index), 0o755)
 	os.Remove(index)
 	defer os.Remove(index)

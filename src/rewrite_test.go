@@ -54,7 +54,7 @@ func remoteLog(t *testing.T) string {
 	return gitT(t, "log", "--format=%s", "origin/main")
 }
 
-// combineLast2 rewrites main like sg cc 2: C and D become one commit "CD".
+// combineLast2 rewrites main like mitt cc 2: C and D become one commit "CD".
 func combineLast2(t *testing.T) {
 	gitT(t, "reset", "-q", "--soft", "HEAD~2")
 	gitT(t, "commit", "-qm", "CD")
@@ -68,7 +68,7 @@ func TestForcePushReplacesRewrittenHistory(t *testing.T) {
 		t.Fatal("rewriting pushed commits should be noted")
 	}
 	if !rewrittenUpdate("main", "origin/main") {
-		t.Error("sg update should refuse to pull the old commits back into a rewritten branch")
+		t.Error("mitt update should refuse to pull the old commits back into a rewritten branch")
 	}
 	if got := othersWork("main", gitT(t, "rev-parse", "origin/main")); len(got) != 0 {
 		t.Errorf("C and D were ours, yet counted as someone else's: %v", got)

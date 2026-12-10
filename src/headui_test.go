@@ -239,7 +239,7 @@ func TestDiffPanel(t *testing.T) {
 	}
 }
 
-// TestHistoryPickMode marks commits for sg cc: only main's own line can be
+// TestHistoryPickMode marks commits for mitt cc: only main's own line can be
 // marked, and Enter only finishes with 2+ commits next to each other.
 func TestHistoryPickMode(t *testing.T) {
 	testRepo(t)

@@ -11,17 +11,17 @@ import (
 	"strings"
 )
 
-// Tracking is stored as a list of repo-relative paths in .git/.sg/track and
+// Tracking is stored as a list of repo-relative paths in .git/.mitt/track and
 // turned into ignore rules in .git/info/exclude, so it never touches the
 // project's own .gitignore and isn't shared with collaborators.
 //
 // No track file at all means "track everything" (clones, plain git repos);
-// sg init writes an empty one, so new repos start tracking nothing.
+// mitt init writes an empty one, so new repos start tracking nothing.
 
 const (
 	trackFile    = "track"
-	excludeBegin = "# >>> sg track (generated, change with sg track/untrack) >>>"
-	excludeEnd   = "# <<< sg track <<<"
+	excludeBegin = "# >>> mitt track (generated, change with mitt track/untrack) >>>"
+	excludeEnd   = "# <<< mitt track <<<"
 )
 
 // trackState maps a repo-relative path to whether it's tracked. "." is the
@@ -29,7 +29,7 @@ const (
 // ancestor entry are untracked.
 type trackState map[string]bool
 
-// cmdTrack implements `sg track [path...]`; with no paths it lists tracking.
+// cmdTrack implements `mitt track [path...]`; with no paths it lists tracking.
 func cmdTrack(args []string) error {
 	if err := requireRepo(); err != nil {
 		return err
@@ -45,10 +45,10 @@ func cmdTrack(args []string) error {
 	return changeTracking(args, true)
 }
 
-// cmdUntrack implements `sg untrack <path...>`.
+// cmdUntrack implements `mitt untrack <path...>`.
 func cmdUntrack(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: sg untrack <path...>")
+		return errors.New("usage: mitt untrack <path...>")
 	}
 	if err := requireRepo(); err != nil {
 		return err
@@ -106,7 +106,7 @@ func changeTracking(args []string, track bool) error {
 	return nil
 }
 
-// confirmUntrackAll asks before `sg untrack .`, which empties the repo.
+// confirmUntrackAll asks before `mitt untrack .`, which empties the repo.
 func confirmUntrackAll(top string) bool {
 	files, err := gitOutput(top, "ls-files")
 	if err == nil && files == "" {
@@ -262,7 +262,7 @@ func (st trackState) describe() string {
 		}
 	}
 	if len(tracked) == 0 {
-		return "Tracking nothing " + dim + "(sg track <path> to start, sg track . for everything)" + reset
+		return "Tracking nothing " + dim + "(mitt track <path> to start, mitt track . for everything)" + reset
 	}
 	s := "Tracking " + strings.Join(tracked, ", ")
 	if len(except) > 0 {
@@ -287,13 +287,13 @@ func escapePattern(p string) string {
 	return s
 }
 
-// loadTrack reads .git/.sg/track. A missing file means "track everything".
+// loadTrack reads .git/.mitt/track. A missing file means "track everything".
 func loadTrack() (trackState, error) {
 	gitDir, err := gitOutput(".", "rev-parse", "--absolute-git-dir")
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(filepath.Join(gitDir, ".sg", trackFile))
+	data, err := os.ReadFile(filepath.Join(gitDir, ".mitt", trackFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return trackState{".": true}, nil
 	}
@@ -309,7 +309,7 @@ func loadTrack() (trackState, error) {
 	return st, nil
 }
 
-// saveTrack writes .git/.sg/track and regenerates the exclude rules.
+// saveTrack writes .git/.mitt/track and regenerates the exclude rules.
 func saveTrack(st trackState) error {
 	gitDir, err := gitOutput(".", "rev-parse", "--absolute-git-dir")
 	if err != nil {
@@ -327,18 +327,18 @@ func saveTrack(st trackState) error {
 		}
 		lines = append(lines, sign+e)
 	}
-	if err := os.MkdirAll(filepath.Join(gitDir, ".sg"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(gitDir, ".mitt"), 0o755); err != nil {
 		return err
 	}
 	data := strings.Join(append(lines, ""), "\n")
-	if err := os.WriteFile(filepath.Join(gitDir, ".sg", trackFile), []byte(data), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(gitDir, ".mitt", trackFile), []byte(data), 0o644); err != nil {
 		return err
 	}
 
 	return writeExclude(filepath.Join(gitDir, "info", "exclude"), st.rules())
 }
 
-// writeExclude replaces sg's block in the exclude file, keeping other lines.
+// writeExclude replaces mitt's block in the exclude file, keeping other lines.
 func writeExclude(file string, rules []string) error {
 	data, err := os.ReadFile(file)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -349,9 +349,9 @@ func writeExclude(file string, rules []string) error {
 	inBlock := false
 	for _, line := range strings.Split(strings.TrimRight(string(data), "\n"), "\n") {
 		switch {
-		case line == excludeBegin:
+		case line == excludeBegin || line == legacyExcludeBegin:
 			inBlock = true
-		case line == excludeEnd:
+		case line == excludeEnd || line == legacyExcludeEnd:
 			inBlock = false
 		case !inBlock:
 			kept = append(kept, line)

@@ -11,9 +11,9 @@ import (
 	"strings"
 )
 
-// cmdPush implements `sg push [branch...] [-force]`, defaulting to the
+// cmdPush implements `mitt push [branch...] [-force]`, defaulting to the
 // current branch. The first push sets each branch's upstream, and a repo
-// with no remote asks for a link to connect to first (see sg connect). With
+// with no remote asks for a link to connect to first (see mitt connect). With
 // -force, history rewritten here replaces the remote's (see rewrite.go).
 func cmdPush(args []string) error {
 	if err := requireRepo(); err != nil {
@@ -34,7 +34,7 @@ func cmdPush(args []string) error {
 			return err
 		}
 		if cur == "" {
-			return errors.New("you're on an old commit, not a branch: name the branch to push (sg push <branch>)")
+			return errors.New("you're on an old commit, not a branch: name the branch to push (mitt push <branch>)")
 		}
 		branches = []string{cur}
 	}
@@ -86,7 +86,7 @@ func defaultRemote() (string, error) {
 	}
 
 	fmt.Println("This repo isn't connected to GitHub (or any other remote) yet.")
-	fmt.Println(dim + "Paste the repo link to connect it now, or press Enter to cancel (sg connect <link> does the same)." + reset)
+	fmt.Println(dim + "Paste the repo link to connect it now, or press Enter to cancel (mitt connect <link> does the same)." + reset)
 	fmt.Print("Repo link, e.g. git@github.com:you/project.git: ")
 	url, _ := readLine()
 	if strings.TrimSpace(url) == "" {
@@ -96,7 +96,7 @@ func defaultRemote() (string, error) {
 }
 
 // pushBranch pushes one branch and sets its upstream, replacing git's
-// "rejected" hints with a pointer to sg update.
+// "rejected" hints with a pointer to mitt update.
 func pushBranch(remote, branch string) error {
 	upstream, _ := gitOutput(".", "for-each-ref", "--format=%(upstream:short)", "refs/heads/"+branch)
 	ahead := -1 // unknown: no upstream yet, or it's gone from the remote
@@ -117,9 +117,9 @@ func pushBranch(remote, branch string) error {
 		msg := stderr.String()
 		if strings.Contains(msg, "[rejected]") || strings.Contains(msg, "non-fast-forward") {
 			if _, rewritten := rewriteLease(branch); rewritten {
-				return fmt.Errorf("you rewrote %s's history here, so %s still has the old commits: sg push -force replaces them", branch, remote)
+				return fmt.Errorf("you rewrote %s's history here, so %s still has the old commits: mitt push -force replaces them", branch, remote)
 			}
-			return fmt.Errorf("%s on %s has commits you don't have yet: run sg update first, then push again (or sg push -force if you rewrote its history on purpose)", branch, remote)
+			return fmt.Errorf("%s on %s has commits you don't have yet: run mitt update first, then push again (or mitt push -force if you rewrote its history on purpose)", branch, remote)
 		}
 		fmt.Fprint(os.Stderr, msg)
 		return fmt.Errorf("pushing %s failed", branch)

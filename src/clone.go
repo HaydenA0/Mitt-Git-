@@ -6,10 +6,10 @@ import (
 	"strings"
 )
 
-// cmdClone implements `sg clone <repo.link> [dir]`.
+// cmdClone implements `mitt clone <repo.link> [dir]`.
 func cmdClone(args []string) error {
 	if len(args) < 1 || len(args) > 2 {
-		return errors.New("usage: sg clone <repo.link> [dir]")
+		return errors.New("usage: mitt clone <repo.link> [dir]")
 	}
 	url := args[0]
 	dir := repoDirName(url)
@@ -20,7 +20,7 @@ func cmdClone(args []string) error {
 	if err := git(".", "clone", url, dir); err != nil {
 		return err
 	}
-	return ensureSgDir(dir)
+	return ensureMittDir(dir)
 }
 
 // repoDirName mirrors git's default directory name for a clone URL,

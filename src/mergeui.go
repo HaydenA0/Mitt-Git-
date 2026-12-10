@@ -284,7 +284,7 @@ func (m *mergeModel) jumpToUndecided(includeHere bool) {
 // edit opens the conflict in the user's editor, prefilled with both
 // versions (or the earlier edit); what they save becomes the result.
 func (m *mergeModel) edit(f *mergeFile, b *mergeBlock) tea.Cmd {
-	tmp, err := os.CreateTemp("", "sg-merge-*"+filepath.Ext(f.Path))
+	tmp, err := os.CreateTemp("", "mitt-merge-*"+filepath.Ext(f.Path))
 	if err != nil {
 		m.note = "couldn't open the editor: " + err.Error()
 		return nil
@@ -310,13 +310,13 @@ func (m *mergeModel) edit(f *mergeFile, b *mergeBlock) tea.Cmd {
 	return tea.ExecProcess(cmd, func(err error) tea.Msg { return editorDoneMsg{err} })
 }
 
-// editHelp heads the file opened by e. Lines starting with "# sg:" are
+// editHelp heads the file opened by e. Lines starting with "# mitt:" are
 // removed when the edit is read back, whatever language the file is in.
-const editHelp = `# sg: Turn this into the version you want, then save and quit (:wq in vim).
-# sg:  - Delete the marker lines: <<<<<<<, ======= and >>>>>>>
-# sg:  - Keep, change or delete the lines between them; what's left is used.
-# sg:  - To keep both versions, just delete the three marker lines.
-# sg: To cancel, quit without saving (:q! in vim). These "# sg:" lines are removed for you.
+const editHelp = `# mitt: Turn this into the version you want, then save and quit (:wq in vim).
+# mitt:  - Delete the marker lines: <<<<<<<, ======= and >>>>>>>
+# mitt:  - Keep, change or delete the lines between them; what's left is used.
+# mitt:  - To keep both versions, just delete the three marker lines.
+# mitt: To cancel, quit without saving (:q! in vim). These "# mitt:" lines are removed for you.
 `
 
 func (m *mergeModel) finishEdit(err error) {
@@ -344,11 +344,11 @@ func (m *mergeModel) finishEdit(err error) {
 	}
 }
 
-// stripEditHelp removes the "# sg:" instruction lines.
+// stripEditHelp removes the "# mitt:" instruction lines.
 func stripEditHelp(s string) string {
 	var keep []string
 	for _, l := range strings.SplitAfter(s, "\n") {
-		if !strings.HasPrefix(l, "# sg:") {
+		if !strings.HasPrefix(l, "# mitt:") {
 			keep = append(keep, l)
 		}
 	}
@@ -377,9 +377,9 @@ func (m *mergeModel) filesWidth() int { return min(40, max(24, m.width/4)) }
 func (m mergeModel) View() string {
 	p := m.plan
 	left := p.undecided()
-	header := m.st.header.Render(" sg merge") + m.st.dim.Render(fmt.Sprintf(" · %s → %s · ", p.From, p.Into))
+	header := m.st.header.Render(" mitt merge") + m.st.dim.Render(fmt.Sprintf(" · %s → %s · ", p.From, p.Into))
 	if p.Restore {
-		header = m.st.header.Render(" sg restore") + m.st.dim.Render(fmt.Sprintf(" · your unfinished work on %s · ", p.Into))
+		header = m.st.header.Render(" mitt restore") + m.st.dim.Render(fmt.Sprintf(" · your unfinished work on %s · ", p.Into))
 	}
 	if left > 0 {
 		header += m.st.open.Render(fmt.Sprintf("%s left", plural(left, "conflict"))) + m.st.dim.Render(fmt.Sprintf(" of %d", p.conflicts()))

@@ -119,19 +119,19 @@ func TestRestorePutOffLeavesEverythingAlone(t *testing.T) {
 }
 
 // TestRelabelledWorkIsFound: work relabelled with git stash store (as when
-// sg sb -carry is put off) must still be found as that branch's work.
+// mitt sb -carry is put off) must still be found as that branch's work.
 func TestRelabelledWorkIsFound(t *testing.T) {
 	conflictRepo(t)
 	write(t, "f.txt", "changed\n")
-	gitT(t, "stash", "push", "-q", "-m", "sg-carry")
+	gitT(t, "stash", "push", "-q", "-m", "mitt-carry")
 	relabelStash(autosavePrefix + "main")
 	if _, ok := findAutosave("main"); !ok {
 		t.Errorf("relabelled work wasn't found; stash list:\n%s", gitT(t, "stash", "list"))
 	}
 	for label, want := range map[string]string{
-		"On main: sg-autosave: main": "sg-autosave: main",
-		"sg-autosave: main":          "sg-autosave: main",
-		"On feat/x: sg-carry":        "sg-carry",
+		"On main: mitt-autosave: main": "mitt-autosave: main",
+		"mitt-autosave: main":          "mitt-autosave: main",
+		"On feat/x: mitt-carry":        "mitt-carry",
 	} {
 		if got := stashMessage(label); got != want {
 			t.Errorf("stashMessage(%q) = %q, want %q", label, got, want)

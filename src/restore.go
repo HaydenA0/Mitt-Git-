@@ -8,8 +8,8 @@ import (
 	"strings"
 )
 
-// Putting set-aside work back (returning to a branch, sg sb -carry, or
-// sg update keeping uncommitted changes) is a merge: the branch as it is now,
+// Putting set-aside work back (returning to a branch, mitt sb -carry, or
+// mitt update keeping uncommitted changes) is a merge: the branch as it is now,
 // plus the changes that were set aside, relative to the commit they were
 // made on. It's worked out in memory with the merge engine, so a clash never
 // leaves files half-restored: the merge panel opens, and the files are only
@@ -59,7 +59,7 @@ func restoreWork(ref, branch string) (bool, error) {
 	p.Restore = true
 	p.Yours, p.Theirs = branch+" now", "your unfinished work"
 	gitDir, _ := gitOutput(".", "rev-parse", "--absolute-git-dir")
-	p.stateFile = filepath.Join(gitDir, ".sg", "merge", "restore-"+strings.ReplaceAll(branch, "/", "%")+".json")
+	p.stateFile = filepath.Join(gitDir, ".mitt", "merge", "restore-"+strings.ReplaceAll(branch, "/", "%")+".json")
 
 	if len(p.Files) > 0 {
 		fmt.Printf("%sYour unfinished work clashes with %s's code now: deciding now.%s\n", yellow, branch, reset)
@@ -99,7 +99,7 @@ func setAsideCommit(stash, base string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		index := filepath.Join(gitDir, ".sg", "restore-index")
+		index := filepath.Join(gitDir, ".mitt", "restore-index")
 		os.MkdirAll(filepath.Dir(index), 0o755)
 		os.Remove(index)
 		defer os.Remove(index)
@@ -125,7 +125,7 @@ func setAsideCommit(stash, base string) (string, error) {
 			return "", err
 		}
 	}
-	return commitTree(tree, []string{base}, "sg: unfinished work\n", nil)
+	return commitTree(tree, []string{base}, "mitt: unfinished work\n", nil)
 }
 
 // dropStash removes the stash entry with this commit, wherever it now is in

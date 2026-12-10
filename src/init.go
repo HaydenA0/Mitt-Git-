@@ -7,12 +7,12 @@ import (
 	"path/filepath"
 )
 
-// cmdInit implements `sg init`. In a new folder it creates a repo on main
+// cmdInit implements `mitt init`. In a new folder it creates a repo on main
 // with an initial commit, tracking nothing. In an existing git repo it adopts
 // it as is, tracking everything git already tracks.
 func cmdInit(args []string) error {
 	if len(args) != 0 {
-		return errors.New("usage: sg init")
+		return errors.New("usage: mitt init")
 	}
 	if gitOK(".", "rev-parse", "--git-dir") {
 		return adoptRepo()
@@ -24,7 +24,7 @@ func cmdInit(args []string) error {
 	return freshStart()
 }
 
-// freshStart gives a repo with no commits sg's starting point: main, an empty
+// freshStart gives a repo with no commits mitt's starting point: main, an empty
 // initial commit, and nothing tracked yet.
 func freshStart() error {
 	if err := git(".", "symbolic-ref", "HEAD", "refs/heads/main"); err != nil {
@@ -33,7 +33,7 @@ func freshStart() error {
 	if err := git(".", "commit", "--quiet", "--allow-empty", "-m", "Initial commit"); err != nil {
 		return err
 	}
-	if err := ensureSgDir("."); err != nil {
+	if err := ensureMittDir("."); err != nil {
 		return err
 	}
 	// New repos start out tracking nothing; see track.go.
@@ -43,7 +43,7 @@ func freshStart() error {
 	return git(".", "log", "--oneline", "-1")
 }
 
-// adoptRepo sets sg up in an existing git repo without changing its history.
+// adoptRepo sets mitt up in an existing git repo without changing its history.
 func adoptRepo() error {
 	prefix, err := gitOutput(".", "rev-parse", "--show-prefix")
 	if err != nil {
@@ -54,19 +54,19 @@ func adoptRepo() error {
 		if err != nil {
 			return err
 		}
-		return fmt.Errorf("this folder is inside the git repo at %s: run sg init there", top)
+		return fmt.Errorf("this folder is inside the git repo at %s: run mitt init there", top)
 	}
 
 	gitDir, err := gitOutput(".", "rev-parse", "--absolute-git-dir")
 	if err != nil {
 		return err
 	}
-	if _, err := os.Stat(filepath.Join(gitDir, ".sg", trackFile)); err == nil {
+	if _, err := os.Stat(filepath.Join(gitDir, ".mitt", trackFile)); err == nil {
 		st, err := loadTrack()
 		if err != nil {
 			return err
 		}
-		fmt.Println("sg is already set up here")
+		fmt.Println("mitt is already set up here")
 		fmt.Println(st.describe())
 		return nil
 	}
@@ -85,7 +85,7 @@ func adoptRepo() error {
 	if err := saveTrack(trackState{".": true}); err != nil {
 		return err
 	}
-	fmt.Println("Already a git repo, sg is now set up here (nothing in your history changed).")
-	fmt.Printf("Tracking everything git already tracks %s(narrow it with sg untrack <path>)%s\n", dim, reset)
+	fmt.Println("Already a git repo, mitt is now set up here (nothing in your history changed).")
+	fmt.Printf("Tracking everything git already tracks %s(narrow it with mitt untrack <path>)%s\n", dim, reset)
 	return nil
 }

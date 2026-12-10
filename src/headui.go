@@ -12,7 +12,7 @@ import (
 )
 
 // The history view: a full-screen commit graph of every local branch with
-// the selected commit's details beside it, used by sg head to pick where to go.
+// the selected commit's details beside it, used by mitt head to pick where to go.
 
 // laneColors are the ANSI colours graph lanes cycle through.
 var laneColors = []string{"4", "2", "5", "3", "6", "1"}
@@ -36,12 +36,12 @@ type historyModel struct {
 	note          string // one-off message in the footer
 	where         string // "On main" or "On old commit …"
 	chosen        *graphCommit
-	pick          *commitPick // set when marking commits for sg cc
+	pick          *commitPick // set when marking commits for mitt cc
 	st            historyStyles
 }
 
 // commitPick is the history view's mode for marking commits next to each
-// other on one branch's own line (sg cc).
+// other on one branch's own line (mitt cc).
 type commitPick struct {
 	branch string
 	line   map[string]int // the branch's own commits by position, newest 0
@@ -86,7 +86,7 @@ func runHistory(pick *commitPick) (historyModel, error) {
 		where = "On " + cur
 	}
 	r := lipgloss.NewRenderer(tty)
-	// sg's colours don't depend on the background, so skip asking the
+	// mitt's colours don't depend on the background, so skip asking the
 	// terminal for it (which stalls in terminals that don't answer).
 	r.SetHasDarkBackground(true)
 	m := newHistoryModel(rows, r, where)
@@ -406,9 +406,9 @@ func (m historyModel) View() string {
 	rw := m.width - lw
 	h := m.listHeight()
 
-	header := m.st.header.Render(" sg history") + m.st.dim.Render(" · "+m.where)
+	header := m.st.header.Render(" mitt history") + m.st.dim.Render(" · "+m.where)
 	if m.pick != nil {
-		header = m.st.header.Render(" sg cc") + m.st.dim.Render(" · combine commits on "+m.pick.branch+" · ") +
+		header = m.st.header.Render(" mitt cc") + m.st.dim.Render(" · combine commits on "+m.pick.branch+" · ") +
 			m.st.mark.Render(fmt.Sprintf("%d marked", len(m.pick.marked)))
 	}
 

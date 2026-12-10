@@ -20,7 +20,7 @@ func init() {
 	}
 }
 
-// cmdStatus implements plain `sg`: branch, branches, recent commits, changes.
+// cmdStatus implements plain `mitt`: branch, branches, recent commits, changes.
 func cmdStatus() error {
 	if err := requireRepo(); err != nil {
 		return err
@@ -31,7 +31,7 @@ func cmdStatus() error {
 		return err
 	}
 	if mergeInProgress() {
-		fmt.Printf("%sUpdate in progress: fix the conflicts below, then sg commit%s %s(or git merge --abort)%s\n", red, reset, dim, reset)
+		fmt.Printf("%sUpdate in progress: fix the conflicts below, then mitt commit%s %s(or git merge --abort)%s\n", red, reset, dim, reset)
 	}
 	st, err := loadTrack()
 	if err != nil {
@@ -96,7 +96,7 @@ func printBranches() error {
 			note = "  " + yellow + "(unfinished work set aside)" + reset
 		}
 		if _, ok := rewriteLease(r[1]); ok {
-			note += "  " + yellow + "(history rewritten here: sg push -force)" + reset
+			note += "  " + yellow + "(history rewritten here: mitt push -force)" + reset
 		}
 		fmt.Printf("%s%s%s  %s%s\n", mark, name, pad, describeUpstream(r[2], r[3]), note)
 	}
@@ -144,7 +144,7 @@ func printChanges() error {
 		return err
 	}
 	// Conflicts come from the real index; everything else is worked out the
-	// way sg commit and sg diff see it (see useCommitIndex), so renames show
+	// way mitt commit and mitt diff see it (see useCommitIndex), so renames show
 	// as renames and all three always agree.
 	conflicted := map[string]bool{}
 	if out, err := gitOutput(".", "diff", "--name-only", "--diff-filter=U"); err == nil {
@@ -199,7 +199,7 @@ func printChanges() error {
 		fmt.Printf("\n%sNothing changed since last commit%s\n", dim, reset)
 		return nil
 	}
-	fmt.Printf("\n%sChanges%s %s(sg commit will include all of these)%s\n", bold, reset, dim, reset)
+	fmt.Printf("\n%sChanges%s %s(mitt commit will include all of these)%s\n", bold, reset, dim, reset)
 	for _, l := range lines {
 		fmt.Println(l)
 	}

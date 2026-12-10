@@ -7,11 +7,11 @@ import (
 	"strings"
 )
 
-// cmdUpdate implements `sg update [branch... | all]`: fetch, then bring each
+// cmdUpdate implements `mitt update [branch... | all]`: fetch, then bring each
 // branch up to date with its remote copy (default: the current branch).
 // Branches that only fell behind move forward; branches where both sides have
 // new commits get merged. Conflicts are left marked in the files for the user
-// to fix and finish with sg commit.
+// to fix and finish with mitt commit.
 func cmdUpdate(args []string) error {
 	if err := requireRepo(); err != nil {
 		return err
@@ -19,10 +19,10 @@ func cmdUpdate(args []string) error {
 	if out, err := gitOutput(".", "remote"); err != nil {
 		return err
 	} else if out == "" {
-		return errors.New("not connected to a remote yet (sg connect <repo link>)")
+		return errors.New("not connected to a remote yet (mitt connect <repo link>)")
 	}
 	if mergeInProgress() {
-		return errors.New("an update is already in progress: fix the conflicts, then sg commit (sg shows which files)")
+		return errors.New("an update is already in progress: fix the conflicts, then mitt commit (mitt shows which files)")
 	}
 	cur, err := gitOutput(".", "branch", "--show-current")
 	if err != nil {
@@ -43,7 +43,7 @@ func cmdUpdate(args []string) error {
 	}
 	if len(args) == 0 {
 		if cur == "" {
-			return errors.New("you're on an old commit, not a branch: name the branch to update (sg update <branch>)")
+			return errors.New("you're on an old commit, not a branch: name the branch to update (mitt update <branch>)")
 		}
 		branches = []string{cur}
 	}
@@ -105,7 +105,7 @@ func updateBranch(b string) error {
 
 	// Both sides have new commits: merge them (the merge panel opens if they
 	// conflict).
-	_, err = mergeInto(upstream, b, false, "sg update "+b)
+	_, err = mergeInto(upstream, b, false, "mitt update "+b)
 	return err
 }
 
@@ -124,7 +124,7 @@ func updateCurrent(b string) (bool, error) {
 	if ahead == 0 {
 		// Fast-forward, keeping uncommitted changes on top. They're set aside
 		// as this branch's unfinished work, so if putting them back is put
-		// off, sg sb <branch> tries again.
+		// off, mitt sb <branch> tries again.
 		if dirty != "" {
 			if err := git(".", "stash", "push", "--quiet", "--include-untracked", "-m", autosavePrefix+b); err != nil {
 				return false, err
@@ -143,18 +143,18 @@ func updateCurrent(b string) (bool, error) {
 				return false, err
 			}
 			if !done {
-				fmt.Printf("%sYour uncommitted changes clash with the new commits, so they're set aside, untouched. Run sg sb %s when you're ready to decide.%s\n", yellow, b, reset)
+				fmt.Printf("%sYour uncommitted changes clash with the new commits, so they're set aside, untouched. Run mitt sb %s when you're ready to decide.%s\n", yellow, b, reset)
 			}
 		}
 		return true, nil
 	}
 
 	if dirty != "" {
-		fmt.Printf("%s%s: %s on %s to merge, but you have uncommitted changes: commit them (sg c), then sg update%s\n",
+		fmt.Printf("%s%s: %s on %s to merge, but you have uncommitted changes: commit them (mitt c), then mitt update%s\n",
 			yellow, b, plural(behind, "new commit"), upstream, reset)
 		return true, nil
 	}
-	return mergeInto(upstream, b, false, "sg update")
+	return mergeInto(upstream, b, false, "mitt update")
 }
 
 // compareUpstream reports how far branch b and its upstream have diverged.
@@ -162,7 +162,7 @@ func updateCurrent(b string) (bool, error) {
 func compareUpstream(b string) (upstream string, ahead, behind int, ok bool) {
 	upstream, _ = gitOutput(".", "for-each-ref", "--format=%(upstream:short)", "refs/heads/"+b)
 	if upstream == "" {
-		fmt.Printf("%s: not on the remote yet (sg push %s)\n", b, b)
+		fmt.Printf("%s: not on the remote yet (mitt push %s)\n", b, b)
 		return "", 0, 0, false
 	}
 	full, _ := gitOutput(".", "for-each-ref", "--format=%(upstream)", "refs/heads/"+b)
@@ -180,7 +180,7 @@ func compareUpstream(b string) (upstream string, ahead, behind int, ok bool) {
 	if behind == 0 {
 		msg := b + ": up to date"
 		if ahead > 0 {
-			msg += fmt.Sprintf(" %s(%s to push: sg push %s)%s", dim, plural(ahead, "commit"), b, reset)
+			msg += fmt.Sprintf(" %s(%s to push: mitt push %s)%s", dim, plural(ahead, "commit"), b, reset)
 		}
 		fmt.Println(msg)
 	}

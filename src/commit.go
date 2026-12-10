@@ -8,18 +8,18 @@ import (
 	"strings"
 )
 
-// cmdCommit implements `sg commit "msg"`: stage everything tracked, then commit.
-// Words are joined, so quotes are optional: `sg c fix login bug`.
+// cmdCommit implements `mitt commit "msg"`: stage everything tracked, then commit.
+// Words are joined, so quotes are optional: `mitt c fix login bug`.
 func cmdCommit(args []string) error {
 	msg := strings.TrimSpace(strings.Join(args, " "))
 	if msg == "" {
-		return errors.New(`usage: sg commit "message"`)
+		return errors.New(`usage: mitt commit "message"`)
 	}
 
 	if err := checkConflictMarkers(); err != nil {
 		return err
 	}
-	// On an old commit (sg head), the commit needs a branch to live on.
+	// On an old commit (mitt head), the commit needs a branch to live on.
 	if cur, _ := gitOutput(".", "branch", "--show-current"); cur == "" &&
 		gitOK(".", "rev-parse", "--verify", "--quiet", "HEAD") && !mergeInProgress() {
 		if err := branchForOldCommit(); err != nil {
@@ -78,7 +78,7 @@ func checkConflictMarkers() error {
 		}
 	}
 	if len(marked) > 0 {
-		return fmt.Errorf("still has conflict markers: %s (fix the parts between <<<<<<< and >>>>>>>, then sg commit)", strings.Join(marked, ", "))
+		return fmt.Errorf("still has conflict markers: %s (fix the parts between <<<<<<< and >>>>>>>, then mitt commit)", strings.Join(marked, ", "))
 	}
 	return nil
 }

@@ -10,16 +10,16 @@ import (
 	"strings"
 )
 
-// When sg dp, sg cc or sg merge -forcecopy rewrites a branch whose old
-// commits are already on the remote, sg notes it (.git/.sg/rewritten/<branch>)
-// so sg update doesn't pull the old commits back in and sg push points to
-// sg push -force. A forced push only ever removes commits the branch once
+// When mitt dp, mitt cc or mitt merge -forcecopy rewrites a branch whose old
+// commits are already on the remote, mitt notes it (.git/.mitt/rewritten/<branch>)
+// so mitt update doesn't pull the old commits back in and mitt push points to
+// mitt push -force. A forced push only ever removes commits the branch once
 // contained (its history now or any earlier version in its reflog), so
 // someone else's work on the remote is never overwritten.
 
 func rewritePath(branch string) string {
 	gitDir, _ := gitOutput(".", "rev-parse", "--absolute-git-dir")
-	return filepath.Join(gitDir, ".sg", "rewritten", strings.ReplaceAll(branch, "/", "%"))
+	return filepath.Join(gitDir, ".mitt", "rewritten", strings.ReplaceAll(branch, "/", "%"))
 }
 
 // noteRewrite is called after branch was rewritten: if the remote has
@@ -104,7 +104,7 @@ func cherryPickHint(missing []string) string {
 	return "git cherry-pick " + strings.Join(hashes, " ")
 }
 
-// rewrittenUpdate handles sg update for a branch rewritten here: instead of
+// rewrittenUpdate handles mitt update for a branch rewritten here: instead of
 // merging the remote's old commits back in, it explains what to do. It
 // reports whether the branch was rewritten (and so has been handled).
 func rewrittenUpdate(branch, upstream string) bool {
@@ -121,7 +121,7 @@ func rewrittenUpdate(branch, upstream string) bool {
 		for _, c := range missing {
 			fmt.Println("  " + c)
 		}
-		fmt.Printf("Bring them onto %s with: %s, then sg push -force.\n", branch, cherryPickHint(missing))
+		fmt.Printf("Bring them onto %s with: %s, then mitt push -force.\n", branch, cherryPickHint(missing))
 		return true
 	}
 	fmt.Printf("%s: you rewrote its history here, so %s's old commits aren't pulled back in: %ssg push -force%s replaces them there\n",
@@ -129,7 +129,7 @@ func rewrittenUpdate(branch, upstream string) bool {
 	return true
 }
 
-// pushForce implements sg push -force for one branch: replace the remote
+// pushForce implements mitt push -force for one branch: replace the remote
 // branch with the local one, but only if the remote is still where it was
 // when the branch was rewritten (or holds nothing the branch lacks).
 func pushForce(remote, branch string) error {
@@ -153,7 +153,7 @@ func pushForce(remote, branch string) error {
 		for _, c := range missing {
 			fmt.Println("  " + c)
 		}
-		return fmt.Errorf("nothing replaced: bring them onto %s first (%s), then sg push -force", branch, cherryPickHint(missing))
+		return fmt.Errorf("nothing replaced: bring them onto %s first (%s), then mitt push -force", branch, cherryPickHint(missing))
 	}
 	lease := tip // the push fails if the remote moves before it lands
 
@@ -200,7 +200,7 @@ func pushForce(remote, branch string) error {
 	if err := c.Run(); err != nil {
 		msg := stderr.String()
 		if strings.Contains(msg, "stale info") || strings.Contains(msg, "[rejected]") {
-			return fmt.Errorf("someone pushed to %s just now, so nothing was replaced: sg update to see their commits", short)
+			return fmt.Errorf("someone pushed to %s just now, so nothing was replaced: mitt update to see their commits", short)
 		}
 		fmt.Fprint(os.Stderr, msg)
 		return fmt.Errorf("pushing %s failed", branch)

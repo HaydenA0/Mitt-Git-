@@ -8,13 +8,13 @@ import (
 
 // Unfinished work is set aside per branch as a regular git stash whose
 // message is autosavePrefix + branch, so plain `git stash list` shows it too.
-const autosavePrefix = "sg-autosave: "
+const autosavePrefix = "mitt-autosave: "
 
-// cmdNewBranch implements `sg nb <name>`: create a branch here and switch to
+// cmdNewBranch implements `mitt nb <name>`: create a branch here and switch to
 // it. Uncommitted changes come along, since they usually belong to it.
 func cmdNewBranch(args []string) error {
 	if len(args) != 1 {
-		return errors.New("usage: sg nb <name>")
+		return errors.New("usage: mitt nb <name>")
 	}
 	if err := requireRepo(); err != nil {
 		return err
@@ -24,7 +24,7 @@ func cmdNewBranch(args []string) error {
 		return fmt.Errorf("%q isn't a valid branch name", name)
 	}
 	if branchExists(name) {
-		return fmt.Errorf("branch %s already exists (switch to it with sg sb %s)", name, name)
+		return fmt.Errorf("branch %s already exists (switch to it with mitt sb %s)", name, name)
 	}
 	if err := git(".", "switch", "--quiet", "-c", name); err != nil {
 		return err
@@ -33,7 +33,7 @@ func cmdNewBranch(args []string) error {
 	return nil
 }
 
-// cmdSwitchBranch implements `sg sb <name> [-carry]`. By default each branch
+// cmdSwitchBranch implements `mitt sb <name> [-carry]`. By default each branch
 // keeps its own unfinished work: it's set aside when you leave and restored
 // when you come back. With -carry, uncommitted changes come along instead.
 func cmdSwitchBranch(args []string) error {
@@ -46,17 +46,17 @@ func cmdSwitchBranch(args []string) error {
 		case name == "":
 			name = a
 		default:
-			return errors.New("usage: sg sb <branch> [-carry]")
+			return errors.New("usage: mitt sb <branch> [-carry]")
 		}
 	}
 	if name == "" {
-		return errors.New("usage: sg sb <branch> [-carry]")
+		return errors.New("usage: mitt sb <branch> [-carry]")
 	}
 	if err := requireRepo(); err != nil {
 		return err
 	}
 	if !gitOK(".", "rev-parse", "--verify", "--quiet", "HEAD") {
-		return errors.New("no commits yet, make one with sg commit first")
+		return errors.New("no commits yet, make one with mitt commit first")
 	}
 
 	cur, err := gitOutput(".", "branch", "--show-current")
@@ -72,7 +72,7 @@ func cmdSwitchBranch(args []string) error {
 		return nil
 	}
 	if !branchExists(name) && remoteBranches()[name] != 1 {
-		return fmt.Errorf("no branch named %s (create it with sg nb %s)", name, name)
+		return fmt.Errorf("no branch named %s (create it with mitt nb %s)", name, name)
 	}
 	return switchTo(cur, name, false, carry)
 }
@@ -82,7 +82,7 @@ func cmdSwitchBranch(args []string) error {
 // aside for cur and restored when you come back, or brought along with carry.
 func switchTo(cur, name string, detach, carry bool) error {
 	if mergeInProgress() {
-		return errors.New("finish the update first: fix the conflicts, then sg commit")
+		return errors.New("finish the update first: fix the conflicts, then mitt commit")
 	}
 	changes, err := gitOutput(".", "status", "--porcelain", "-uall")
 	if err != nil {
@@ -95,11 +95,11 @@ func switchTo(cur, name string, detach, carry bool) error {
 	if n > 0 {
 		for _, line := range strings.Split(changes, "\n") {
 			if xy := line[:2]; strings.Contains(xy, "U") || xy == "AA" || xy == "DD" {
-				return errors.New("finish resolving the conflict first (sg shows which files)")
+				return errors.New("finish resolving the conflict first (mitt shows which files)")
 			}
 		}
 		if cur == "" && !carry {
-			return errors.New("you have uncommitted changes on an old commit, not a branch: commit them (sg c makes a branch for them) or bring them along with -carry")
+			return errors.New("you have uncommitted changes on an old commit, not a branch: commit them (mitt c makes a branch for them) or bring them along with -carry")
 		}
 		if _, ok := findAutosave(name); carry && ok {
 			return fmt.Errorf("%s has its own unfinished work set aside, so -carry would mix the two: commit first, or switch without -carry", name)
@@ -110,7 +110,7 @@ func switchTo(cur, name string, detach, carry bool) error {
 	if stashed {
 		msg := autosavePrefix + cur
 		if carry {
-			msg = "sg-carry"
+			msg = "mitt-carry"
 		}
 		if err := git(".", "stash", "push", "--quiet", "--include-untracked", "-m", msg); err != nil {
 			return err
@@ -140,17 +140,17 @@ func switchTo(cur, name string, detach, carry bool) error {
 			// Put off: keep the changes set aside for the branch they came from.
 			if cur != "" {
 				relabelStash(autosavePrefix + cur)
-				fmt.Printf("%sYour changes weren't brought along: they're set aside on %s again (sg sb %s to get them back).%s\n", yellow, cur, cur, reset)
+				fmt.Printf("%sYour changes weren't brought along: they're set aside on %s again (mitt sb %s to get them back).%s\n", yellow, cur, cur, reset)
 			} else {
-				fmt.Printf("%sYour changes weren't brought along: they're kept in git stash list as sg-carry.%s\n", yellow, reset)
+				fmt.Printf("%sYour changes weren't brought along: they're kept in git stash list as mitt-carry.%s\n", yellow, reset)
 			}
 			return nil
 		}
 		fmt.Printf("brought %s along\n", plural(n, "uncommitted change"))
 	case stashed:
-		fmt.Printf("%s! %s had %s, set aside until you come back (sg sb %s).%s\n",
+		fmt.Printf("%s! %s had %s, set aside until you come back (mitt sb %s).%s\n",
 			yellow, cur, plural(n, "uncommitted change"), cur, reset)
-		fmt.Printf("%s  If you forgot to commit, go back and sg commit. To bring changes along instead, use -carry.%s\n", dim, reset)
+		fmt.Printf("%s  If you forgot to commit, go back and mitt commit. To bring changes along instead, use -carry.%s\n", dim, reset)
 	}
 	if !detach && !(stashed && carry) {
 		if ref, ok := restorableAutosave(name); ok {
@@ -169,16 +169,16 @@ func restoreOnArrival(ref, branch string) error {
 	if done {
 		fmt.Printf("restored your unfinished work on %s\n", branch)
 	} else {
-		fmt.Printf("%sYour unfinished work is still set aside, untouched. Run sg sb %s again when you're ready to decide.%s\n", yellow, branch, reset)
+		fmt.Printf("%sYour unfinished work is still set aside, untouched. Run mitt sb %s again when you're ready to decide.%s\n", yellow, branch, reset)
 	}
 	return nil
 }
 
-// cmdDeleteBranch implements `sg db <name>`, asking first if that would lose
+// cmdDeleteBranch implements `mitt db <name>`, asking first if that would lose
 // commits that exist nowhere else or unfinished work set aside for it.
 func cmdDeleteBranch(args []string) error {
 	if len(args) != 1 {
-		return errors.New("usage: sg db <branch>")
+		return errors.New("usage: mitt db <branch>")
 	}
 	if err := requireRepo(); err != nil {
 		return err
@@ -192,7 +192,7 @@ func cmdDeleteBranch(args []string) error {
 		return err
 	}
 	if name == cur {
-		return fmt.Errorf("you're on %s, switch to another branch first (sg sb <branch>)", name)
+		return fmt.Errorf("you're on %s, switch to another branch first (mitt sb <branch>)", name)
 	}
 
 	// Commits only this branch has, i.e. not on any other branch or remote.
@@ -241,10 +241,10 @@ func cmdDeleteBranch(args []string) error {
 }
 
 // orphanedPrefix marks set-aside work that can't be put back on its branch.
-const orphanedPrefix = "sg-orphaned: "
+const orphanedPrefix = "mitt-orphaned: "
 
 // restorableAutosave returns the set-aside work for branch if it can be put
-// back. Work made on commits the branch no longer has (dropped by sg dp, or
+// back. Work made on commits the branch no longer has (dropped by mitt dp, or
 // replaced by -forcecopy) would clash with unrelated code, so instead it's
 // renamed: it stays in git stash list but isn't restored, and the user is told.
 func restorableAutosave(branch string) (string, bool) {
@@ -280,7 +280,12 @@ func autosaves() map[string]string {
 	}
 	for _, line := range strings.Split(out, "\n") {
 		ref, label, _ := strings.Cut(line, "\t")
-		if branch, ok := strings.CutPrefix(stashMessage(label), autosavePrefix); ok {
+		msg := stashMessage(label)
+		branch, ok := strings.CutPrefix(msg, autosavePrefix)
+		if !ok {
+			branch, ok = strings.CutPrefix(msg, legacyAutosavePrefix)
+		}
+		if ok {
 			if _, seen := refs[branch]; !seen {
 				refs[branch] = ref
 			}
@@ -291,9 +296,9 @@ func autosaves() map[string]string {
 
 // stashMessage gets the message from a stash's label in git stash list,
 // which is "On <branch>: <message>" for a stash push but just the message
-// for an entry sg stored under a new label.
+// for an entry mitt stored under a new label.
 func stashMessage(label string) string {
-	if strings.HasPrefix(label, "sg-") {
+	if strings.HasPrefix(label, "mitt-") || strings.HasPrefix(label, "sg-") {
 		return label
 	}
 	if _, msg, ok := strings.Cut(label, ": "); ok {

@@ -24,12 +24,12 @@ type blameLine struct {
 	Hash, Author, Age, Subject, Text string
 }
 
-// cmdBlame implements `sg blame <file>`: every change to the file, who made
+// cmdBlame implements `mitt blame <file>`: every change to the file, who made
 // it and what changed, in a full-screen view (or as plain text when the
 // output isn't a terminal). L in the view shows who wrote each line.
 func cmdBlame(args []string) error {
 	if len(args) != 1 {
-		return errors.New("usage: sg blame <file>")
+		return errors.New("usage: mitt blame <file>")
 	}
 	if err := requireRepo(); err != nil {
 		return err

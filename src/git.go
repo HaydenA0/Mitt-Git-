@@ -80,7 +80,7 @@ func confirm(question string) bool {
 // requireRepo fails with a friendly message outside a git repository.
 func requireRepo() error {
 	if !gitOK(".", "rev-parse", "--git-dir") {
-		return errors.New("not a git repository (run sg init or sg clone)")
+		return errors.New("not a git repository (run mitt init or mitt clone)")
 	}
 	return nil
 }
@@ -94,11 +94,11 @@ func repoCwd() (string, error) {
 	return strings.TrimSuffix(prefix, "/"), nil
 }
 
-// ensureSgDir creates sg's state directory (.git/.sg) for the repo at dir.
-func ensureSgDir(dir string) error {
+// ensureMittDir creates mitt's state directory (.git/.mitt) for the repo at dir.
+func ensureMittDir(dir string) error {
 	gitDir, err := gitOutput(dir, "rev-parse", "--absolute-git-dir")
 	if err != nil {
 		return err
 	}
-	return os.MkdirAll(filepath.Join(gitDir, ".sg"), 0o755)
+	return os.MkdirAll(filepath.Join(gitDir, ".mitt"), 0o755)
 }

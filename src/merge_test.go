@@ -325,7 +325,7 @@ func TestEditInEditor(t *testing.T) {
 	}
 
 	opened := userEdits(nil) // quits without saving
-	if !strings.HasPrefix(opened, "# sg: Turn this into the version you want") ||
+	if !strings.HasPrefix(opened, "# mitt: Turn this into the version you want") ||
 		!strings.Contains(opened, "<<<<<<< main (yours)\nTWO-MINE\n=======\nTWO-THEIRS\n>>>>>>> feature (theirs)\n") {
 		t.Errorf("the editor opened with:\n%s", opened)
 	}
@@ -341,7 +341,7 @@ func TestEditInEditor(t *testing.T) {
 	userEdits(func(s string) string {
 		var keep []string
 		for _, l := range strings.Split(s, "\n") {
-			if strings.HasPrefix(l, "# sg:") || (l != "" && !strings.HasPrefix(l, "<<<<<<<") && !strings.HasPrefix(l, "=======") &&
+			if strings.HasPrefix(l, "# mitt:") || (l != "" && !strings.HasPrefix(l, "<<<<<<<") && !strings.HasPrefix(l, "=======") &&
 				!strings.HasPrefix(l, ">>>>>>>") && l != "TWO-THEIRS") {
 				keep = append(keep, l)
 			}

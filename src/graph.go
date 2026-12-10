@@ -399,7 +399,7 @@ func indexOf(xs []string, s string) int {
 	return -1
 }
 
-// cmdGraph implements the hidden `sg __graph`, printing the graph as plain
+// cmdGraph implements the hidden `mitt __graph`, printing the graph as plain
 // text (used for testing the layout).
 func cmdGraph() error {
 	if err := requireRepo(); err != nil {

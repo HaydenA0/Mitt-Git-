@@ -10,22 +10,22 @@ import (
 	"strings"
 )
 
-// When you move to an old commit, sg remembers the branch you came from (the
-// "home" branch) in .git/.sg/home, so the commit list, status and sg dp know
+// When you move to an old commit, mitt remembers the branch you came from (the
+// "home" branch) in .git/.mitt/home, so the commit list, status and mitt dp know
 // which branch you're looking back through.
 const homeFile = "home"
 
-// backupRefPrefix holds the old tip of a branch cut by sg dp, for undoing it.
-const backupRefPrefix = "refs/sg/backup/"
+// backupRefPrefix holds the old tip of a branch cut by mitt dp, for undoing it.
+const backupRefPrefix = "refs/mitt/backup/"
 
-// cmdHead implements `sg head [commit]` (also `sg go` and `sg to`): move to an
+// cmdHead implements `mitt head [commit]` (also `mitt go` and `mitt to`): move to an
 // earlier commit to look around. With no commit, the full-screen history view
 // picks one. A branch name, or the newest commit of a branch, switches to that
 // branch instead. Unfinished work is set aside for the branch you leave, as
 // with sb.
 func cmdHead(args []string) error {
 	if len(args) > 1 {
-		return errors.New("usage: sg head [commit]")
+		return errors.New("usage: mitt head [commit]")
 	}
 	if err := requireRepo(); err != nil {
 		return err
@@ -91,18 +91,18 @@ func cmdHead(args []string) error {
 	fmt.Printf("On old commit %s\n", describeHead())
 	back := ""
 	if home := homeBranch(); home != "" {
-		back = "sg sb " + home + " to go back · "
+		back = "mitt sb " + home + " to go back · "
 	}
-	fmt.Printf("%sLook around freely: %ssg c starts a new branch here · sg dp drops the commits after this one%s\n", dim, back, reset)
+	fmt.Printf("%sLook around freely: %ssg c starts a new branch here · mitt dp drops the commits after this one%s\n", dim, back, reset)
 	return nil
 }
 
-// cmdDeletePostHead implements `sg dp`: cut the home branch back to the old
+// cmdDeletePostHead implements `mitt dp`: cut the home branch back to the old
 // commit you're on, dropping the commits after it. It asks first, and keeps
-// the old tip under refs/sg/backup/<branch> so it can be undone.
+// the old tip under refs/mitt/backup/<branch> so it can be undone.
 func cmdDeletePostHead(args []string) error {
 	if len(args) != 0 {
-		return errors.New("usage: sg dp")
+		return errors.New("usage: mitt dp")
 	}
 	if err := requireRepo(); err != nil {
 		return err
@@ -112,11 +112,11 @@ func cmdDeletePostHead(args []string) error {
 		return err
 	}
 	if cur != "" {
-		return fmt.Errorf("you're on the newest commit of %s, nothing comes after it: move back first (sg head)", cur)
+		return fmt.Errorf("you're on the newest commit of %s, nothing comes after it: move back first (mitt head)", cur)
 	}
 	home := homeBranch()
 	if home == "" {
-		return errors.New("this old commit isn't on a branch sg knows about, nothing to cut")
+		return errors.New("this old commit isn't on a branch mitt knows about, nothing to cut")
 	}
 	dropped, err := gitOutput(".", "log", "--oneline", "HEAD.."+home)
 	if err != nil {
@@ -126,7 +126,7 @@ func cmdDeletePostHead(args []string) error {
 		return switchTo("", home, false, false)
 	}
 	if dirty, _ := gitOutput(".", "status", "--porcelain"); dirty != "" {
-		return errors.New("you have uncommitted changes here: commit them first (sg c makes a branch for them)")
+		return errors.New("you have uncommitted changes here: commit them first (mitt c makes a branch for them)")
 	}
 
 	commits := strings.Split(dropped, "\n")
@@ -146,7 +146,7 @@ func cmdDeletePostHead(args []string) error {
 			if pushed == 1 {
 				verb = "is"
 			}
-			fmt.Printf("%s! %d of these %s already on %s. Afterwards, sg push -force replaces them there; anyone who already pulled them keeps them.%s\n",
+			fmt.Printf("%s! %d of these %s already on %s. Afterwards, mitt push -force replaces them there; anyone who already pulled them keeps them.%s\n",
 				red, pushed, verb, upstream, reset)
 		}
 	}
@@ -206,13 +206,13 @@ func describeHead() string {
 }
 
 // homeBranch returns the branch you came from when HEAD is on an old commit:
-// the one sg remembered if it still contains HEAD, else any branch that does.
+// the one mitt remembered if it still contains HEAD, else any branch that does.
 func homeBranch() string {
 	gitDir, err := gitOutput(".", "rev-parse", "--absolute-git-dir")
 	if err != nil {
 		return ""
 	}
-	if data, err := os.ReadFile(filepath.Join(gitDir, ".sg", homeFile)); err == nil {
+	if data, err := os.ReadFile(filepath.Join(gitDir, ".mitt", homeFile)); err == nil {
 		home := strings.TrimSpace(string(data))
 		if branchExists(home) && gitOK(".", "merge-base", "--is-ancestor", "HEAD", "refs/heads/"+home) {
 			return home
@@ -232,10 +232,10 @@ func saveHome(branch string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Join(gitDir, ".sg"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(gitDir, ".mitt"), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(gitDir, ".sg", homeFile), []byte(branch+"\n"), 0o644)
+	return os.WriteFile(filepath.Join(gitDir, ".mitt", homeFile), []byte(branch+"\n"), 0o644)
 }
 
 // branchForOldCommit is called when committing on an old commit: it asks for

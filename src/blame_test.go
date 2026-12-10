@@ -94,7 +94,7 @@ func TestBlameHistory(t *testing.T) {
 	}
 
 	s := ansi.Strip(m.View())
-	for _, want := range []string{"sg blame src/main.c", "Say bye", "Ann · ", "+  bye();"} {
+	for _, want := range []string{"mitt blame src/main.c", "Say bye", "Ann · ", "+  bye();"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("view is missing %q", want)
 		}

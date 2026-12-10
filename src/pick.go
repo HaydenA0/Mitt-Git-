@@ -13,40 +13,40 @@ import (
 	"strings"
 )
 
-// zshCompletion is printed by `sg completion zsh`. It wraps Tab so that after
-// `sg track`, `untrack`, `diff`, `sb`, `db`, `push`, `update` or `head` it opens sg's fzf picker, and
+// zshCompletion is printed by `mitt completion zsh`. It wraps Tab so that after
+// `mitt track`, `untrack`, `diff`, `sb`, `db`, `push`, `update` or `head` it opens mitt's fzf picker, and
 // otherwise does whatever Tab did before. Source it after other plugins that
 // bind Tab.
-const zshCompletion = `# sg: Tab after "sg track|untrack|diff|sb|db|push|update|head " opens an fzf picker.
-_sg_prev_tab=${$(bindkey '^I')[2]}
-[[ -z $_sg_prev_tab || $_sg_prev_tab == _sg_tab ]] && _sg_prev_tab=expand-or-complete
-_sg_tab() {
+const zshCompletion = `# mitt: Tab after "mitt track|untrack|diff|sb|db|push|update|head " opens an fzf picker.
+_mitt_prev_tab=${$(bindkey '^I')[2]}
+[[ -z $_mitt_prev_tab || $_mitt_prev_tab == _mitt_tab ]] && _mitt_prev_tab=expand-or-complete
+_mitt_tab() {
   # Only look at the current command, e.g. after "cd src && ".
-  if [[ ${LBUFFER##*[;&|]} =~ '^[[:space:]]*sg[[:space:]]+(track|untrack|t|ut|diff|sb|db|push|update|head|go|to|merge|blame)([[:space:]]|$)' ]]; then
-    # "sg sb<Tab>" with no space yet: add it, then pick.
+  if [[ ${LBUFFER##*[;&|]} =~ '^[[:space:]]*mitt[[:space:]]+(track|untrack|t|ut|diff|sb|db|push|update|head|go|to|merge|blame)([[:space:]]|$)' ]]; then
+    # "mitt sb<Tab>" with no space yet: add it, then pick.
     [[ -z $match[2] ]] && LBUFFER+=" "
     local cmd=$match[1] word=${LBUFFER##*[[:space:]]} picked
-    picked=$(sg __pick $cmd "$word" </dev/tty)
+    picked=$(mitt __pick $cmd "$word" </dev/tty)
     [[ -n $picked ]] && LBUFFER="${LBUFFER%"$word"}$picked "
     zle reset-prompt
   else
-    zle $_sg_prev_tab
+    zle $_mitt_prev_tab
   fi
 }
-zle -N _sg_tab
-bindkey '^I' _sg_tab
+zle -N _mitt_tab
+bindkey '^I' _mitt_tab
 `
 
-// cmdCompletion implements `sg completion zsh`.
+// cmdCompletion implements `mitt completion zsh`.
 func cmdCompletion(args []string) error {
 	if len(args) != 1 || args[0] != "zsh" {
-		return errors.New("usage: sg completion zsh   (add `source <(sg completion zsh)` to the end of your .zshrc)")
+		return errors.New("usage: mitt completion zsh   (add `source <(mitt completion zsh)` to the end of your .zshrc)")
 	}
 	fmt.Print(zshCompletion)
 	return nil
 }
 
-// cmdPick implements the hidden `sg __pick <command> [query]` that
+// cmdPick implements the hidden `mitt __pick <command> [query]` that
 // Tab calls: it opens fzf on the paths, branches or commits the command can
 // act on and prints the chosen ones, shell-quoted and relative to the current
 // directory.
@@ -64,7 +64,7 @@ func cmdPick(args []string) error {
 		}
 	}
 	if len(args) == 0 || !slices.Contains([]string{"track", "untrack", "diff", "sb", "db", "push", "update", "head", "merge", "blame"}, args[0]) {
-		return errors.New("usage: sg __pick track|untrack|diff|sb|db|push|update|head [query]")
+		return errors.New("usage: mitt __pick track|untrack|diff|sb|db|push|update|head [query]")
 	}
 	if err := requireRepo(); err != nil {
 		return err
@@ -222,8 +222,8 @@ func trackCandidates(track bool) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Only the project's .gitignore files apply here, not sg's exclude rules,
-	// so paths sg is hiding still show up as things you can track.
+	// Only the project's .gitignore files apply here, not mitt's exclude rules,
+	// so paths mitt is hiding still show up as things you can track.
 	out, err := gitRaw(top, "ls-files", "--cached", "--others", "--exclude-per-directory=.gitignore", "-z")
 	if err != nil {
 		return nil, err

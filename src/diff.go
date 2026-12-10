@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// cmdDiff implements `sg diff [path...]`: shows exactly what sg commit would
+// cmdDiff implements `mitt diff [path...]`: shows exactly what mitt commit would
 // commit, new files included, without touching the real index. Arguments
 // starting with "-" (e.g. --stat) are passed through to git diff.
 func cmdDiff(args []string) error {
@@ -30,14 +30,14 @@ func cmdDiff(args []string) error {
 	}
 	defer cleanup()
 
-	// Files sg commit will drop because they match .gitignore are listed
+	// Files mitt commit will drop because they match .gitignore are listed
 	// rather than diffed, since their whole content would show as deleted.
 	removed, err := ignoredTracked(paths...)
 	if err != nil {
 		return err
 	}
 	if len(removed) > 0 {
-		fmt.Printf("%sRemoved from the repo by sg commit%s %s(in .gitignore, files stay on disk):%s\n", red, reset, dim, reset)
+		fmt.Printf("%sRemoved from the repo by mitt commit%s %s(in .gitignore, files stay on disk):%s\n", red, reset, dim, reset)
 		for _, p := range summarizePaths(removed) {
 			fmt.Println("  " + p)
 		}
@@ -58,7 +58,7 @@ func cmdDiff(args []string) error {
 	return git(".", diff()...)
 }
 
-// changedFiles lists the files sg commit would commit, relative to the
+// changedFiles lists the files mitt commit would commit, relative to the
 // current directory.
 func changedFiles() ([]string, error) {
 	cleanup, err := useCommitIndex()
@@ -88,7 +88,7 @@ func changedFiles() ([]string, error) {
 }
 
 // useCommitIndex points git (via GIT_INDEX_FILE) at a scratch copy of the
-// index with every tracked change staged, i.e. what sg commit would commit.
+// index with every tracked change staged, i.e. what mitt commit would commit.
 // Files matching .gitignore are left at their committed version so they show
 // no changes; callers list them separately. The cleanup restores the real index.
 func useCommitIndex() (func(), error) {
@@ -96,7 +96,7 @@ func useCommitIndex() (func(), error) {
 	if err != nil {
 		return nil, err
 	}
-	tmp := filepath.Join(gitDir, ".sg", "commit-index")
+	tmp := filepath.Join(gitDir, ".mitt", "commit-index")
 	if err := os.MkdirAll(filepath.Dir(tmp), 0o755); err != nil {
 		return nil, err
 	}

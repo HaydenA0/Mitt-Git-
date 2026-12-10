@@ -1,4 +1,4 @@
-module sg
+module mitt
 
 go 1.27.4
 

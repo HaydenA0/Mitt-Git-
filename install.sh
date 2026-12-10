@@ -1,16 +1,16 @@
 #!/bin/sh
-# Install sg from source: build it and link it onto your PATH.
+# Install mitt from source: build it and link it onto your PATH.
 #
-#   ./install.sh                   build, and link sg into ~/.local/bin
+#   ./install.sh                   build, and link mitt into ~/.local/bin
 #   ./install.sh /usr/local/bin    link it into another folder instead
 #   ./install.sh --uninstall [dir] remove the link
 #
-# Because sg is linked rather than copied, a later `go build` in src/ (or
-# running this again after `git pull`) updates the sg you run.
+# Because mitt is linked rather than copied, a later `go build` in src/ (or
+# running this again after `git pull`) updates the mitt you run.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
-binary="$here/src/sg"
+binary="$here/src/mitt"
 dir="$HOME/.local/bin"
 uninstall=false
 
@@ -25,9 +25,9 @@ for arg in "$@"; do
 	*) dir=$arg ;;
 	esac
 done
-target="$dir/sg"
+target="$dir/mitt"
 
-# is_ours: the target is a link to this checkout's sg.
+# is_ours: the target is a link to this checkout's mitt.
 is_ours() { [ -L "$target" ] && [ "$(readlink "$target")" = "$binary" ]; }
 
 if $uninstall; then
@@ -35,9 +35,9 @@ if $uninstall; then
 		rm "$target"
 		say "removed $target"
 	elif [ -e "$target" ] || [ -L "$target" ]; then
-		fail "$target isn't a link to this sg, so it's left alone"
+		fail "$target isn't a link to this mitt, so it's left alone"
 	else
-		say "sg isn't installed in $dir"
+		say "mitt isn't installed in $dir"
 	fi
 	exit 0
 fi
@@ -48,17 +48,17 @@ version=$(git --version | sed 's/^[^0-9]*\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/')
 major=${version%%.*}
 minor=${version#*.}
 if [ "$major" -lt 2 ] || { [ "$major" -eq 2 ] && [ "$minor" -lt 40 ]; }; then
-	fail "sg needs git 2.40 or newer, you have $version"
+	fail "mitt needs git 2.40 or newer, you have $version"
 fi
-command -v go >/dev/null 2>&1 || fail "Go is needed to build sg (1.27 or newer): https://go.dev/dl/"
+command -v go >/dev/null 2>&1 || fail "Go is needed to build mitt (1.27 or newer): https://go.dev/dl/"
 
 if [ -e "$target" ] || [ -L "$target" ]; then
-	is_ours || fail "$target already exists and isn't this sg: remove it, or install somewhere else (./install.sh <folder>)"
+	is_ours || fail "$target already exists and isn't this mitt: remove it, or install somewhere else (./install.sh <folder>)"
 fi
 
 # Build.
-say "building sg…"
-(cd "$here/src" && go build -o sg .) || fail "the build failed (sg needs Go 1.27 or newer)"
+say "building mitt…"
+(cd "$here/src" && go build -o mitt .) || fail "the build failed (mitt needs Go 1.27 or newer)"
 
 # Link.
 mkdir -p "$dir"
@@ -68,7 +68,15 @@ else
 	ln -s "$binary" "$target"
 	say "installed $target -> $binary"
 fi
-"$target" help >/dev/null 2>&1 || fail "the installed sg doesn't run"
+"$target" help >/dev/null 2>&1 || fail "the installed mitt doesn't run"
+
+# mitt used to be called sg: remove an old sg link to this checkout.
+legacy="$dir/sg"
+if [ -L "$legacy" ] && [ "$(readlink "$legacy")" = "$here/src/sg" ]; then
+	rm "$legacy"
+	rm -f "$here/src/sg"
+	say "removed the old sg command (sg is now mitt)"
+fi
 
 # Hints.
 case ":$PATH:" in
@@ -79,10 +87,13 @@ command -v fzf >/dev/null 2>&1 || say "note: fzf isn't installed, so Tab pickers
 case "${SHELL:-}" in
 *zsh)
 	zshrc="${ZDOTDIR:-$HOME}/.zshrc"
-	if ! grep -q 'sg completion zsh' "$zshrc" 2>/dev/null; then
+	if grep -q 'sg completion zsh' "$zshrc" 2>/dev/null; then
+		say "" && say "sg is now mitt: in $zshrc, replace the sg completion line with:"
+		say "  command -v mitt >/dev/null && source <(mitt completion zsh)"
+	elif ! grep -q 'mitt completion zsh' "$zshrc" 2>/dev/null; then
 		say "" && say "For Tab completion, add this at the end of $zshrc:"
-		say "  command -v sg >/dev/null && source <(sg completion zsh)"
+		say "  command -v mitt >/dev/null && source <(mitt completion zsh)"
 	fi
 	;;
 esac
-say "" && say "done: run sg in any git repo. To update later: git pull && ./install.sh"
+say "" && say "done: run mitt in any git repo. To update later: git pull && ./install.sh"

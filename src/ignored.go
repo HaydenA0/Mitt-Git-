@@ -6,12 +6,12 @@ import (
 	"strings"
 )
 
-// In sg, a file that matches .gitignore is never in the repo. Plain git keeps
+// In mitt, a file that matches .gitignore is never in the repo. Plain git keeps
 // tracking files that were committed before being ignored (the classic
-// node_modules trap); sg commit removes them from the repo instead, leaving
+// node_modules trap); mitt commit removes them from the repo instead, leaving
 // them on disk. Status and diff show this before it happens.
 
-// stageAll stages exactly what sg commit commits: every change sg tracks,
+// stageAll stages exactly what mitt commit commits: every change mitt tracks,
 // minus tracked files that match .gitignore. It returns those removed files.
 func stageAll() ([]string, error) {
 	if err := git(".", "add", "-A"); err != nil {
@@ -31,7 +31,7 @@ func ignoredTracked(pathspecs ...string) ([]string, error) {
 	if len(pathspecs) == 0 {
 		pathspecs = []string{":/"}
 	}
-	// Only the project's .gitignore files count, not sg's track rules or a
+	// Only the project's .gitignore files count, not mitt's track rules or a
 	// personal global ignore file.
 	args := append([]string{"ls-files", "-z", "--cached", "--ignored",
 		"--exclude-per-directory=.gitignore", "--full-name", "--"}, pathspecs...)

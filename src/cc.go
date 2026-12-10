@@ -9,16 +9,16 @@ import (
 	"strings"
 )
 
-// cmdCompressCommits implements `sg cc [n]`: combine commits that are next to
+// cmdCompressCommits implements `mitt cc [n]`: combine commits that are next to
 // each other on the current branch into one, with a new message. With no
-// argument they're marked in the history view; `sg cc 3` combines the last 3.
+// argument they're marked in the history view; `mitt cc 3` combines the last 3.
 //
-// Combining commits doesn't change the end result, so sg rebuilds the history
+// Combining commits doesn't change the end result, so mitt rebuilds the history
 // directly (git commit-tree) instead of rebasing: commits after the combined
 // ones keep their exact content, and the working tree is never touched.
 func cmdCompressCommits(args []string) error {
 	if len(args) > 1 {
-		return errors.New("usage: sg cc [number of latest commits]")
+		return errors.New("usage: mitt cc [number of latest commits]")
 	}
 	if err := requireRepo(); err != nil {
 		return err
@@ -28,10 +28,10 @@ func cmdCompressCommits(args []string) error {
 		return err
 	}
 	if branch == "" {
-		return errors.New("you're on an old commit, not a branch: go back to a branch first (sg sb <branch>)")
+		return errors.New("you're on an old commit, not a branch: go back to a branch first (mitt sb <branch>)")
 	}
 	if mergeInProgress() {
-		return errors.New("finish the update first: fix the conflicts, then sg commit")
+		return errors.New("finish the update first: fix the conflicts, then mitt commit")
 	}
 
 	// The branch's commits, newest first (following its own line of history).
@@ -45,7 +45,7 @@ func cmdCompressCommits(args []string) error {
 	if len(args) == 1 {
 		n, err := strconv.Atoi(args[0])
 		if err != nil || n < 2 {
-			return errors.New("usage: sg cc [number of latest commits, at least 2]")
+			return errors.New("usage: mitt cc [number of latest commits, at least 2]")
 		}
 		if n > len(history) {
 			return fmt.Errorf("%s only has %s", branch, plural(len(history), "commit"))
@@ -70,7 +70,7 @@ func cmdCompressCommits(args []string) error {
 	}
 	if newest > 0 {
 		if merges, _ := gitOutput(".", "rev-list", "--merges", history[newest]+"..HEAD"); merges != "" {
-			return errors.New("there's a merge after these commits, so sg can't rewrite the history after them")
+			return errors.New("there's a merge after these commits, so mitt can't rewrite the history after them")
 		}
 	}
 
@@ -129,7 +129,7 @@ func cmdCompressCommits(args []string) error {
 	if err := git(".", "update-ref", backupRefPrefix+branch, old); err != nil {
 		return err
 	}
-	if err := git(".", "update-ref", "-m", "sg cc", "refs/heads/"+branch, tip, old); err != nil {
+	if err := git(".", "update-ref", "-m", "mitt cc", "refs/heads/"+branch, tip, old); err != nil {
 		return err
 	}
 	noteRewrite(branch)
@@ -171,7 +171,7 @@ func warnIfPushed(branch, oldest string) {
 		return
 	}
 	if gitOK(".", "merge-base", "--is-ancestor", oldest, upstream) {
-		fmt.Printf("%s! Some of these are already on %s. Afterwards, sg push -force replaces them there; anyone who already pulled them keeps them.%s\n",
+		fmt.Printf("%s! Some of these are already on %s. Afterwards, mitt push -force replaces them there; anyone who already pulled them keeps them.%s\n",
 			red, upstream, reset)
 	}
 }
