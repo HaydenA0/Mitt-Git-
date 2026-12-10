@@ -1,7 +1,100 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"os"
+)
+
+const usage = `usage: sg <command> [args]
+
+commands:
+  (no command)              show branch, branches, recent commits and changes
+  clone <repo.link> [dir]   clone a repository
+  init                      create a repo with a main branch and an initial commit
+                            (in an existing git repo: set sg up, history untouched)
+  end                       remove sg from this repo, leaving plain git as it was
+  commit, c "message"       stage everything tracked and commit it
+  track, t [path...]        start tracking paths (no path: show what's tracked)
+  untrack, ut <path...>     stop tracking paths (files stay on disk)
+  nb <name>                 new branch: create it and switch to it (changes come along)
+  sb <branch> [-carry]      switch branch (unfinished work stays with its branch,
+                            -carry brings it along instead)
+  db <branch>               delete a branch
+  connect [repo link]       connect to GitHub or another remote (no link: show it)
+  push [branch...]          push branches to the remote (default: current branch)
+  update [branch... | all]  pull in new commits from the remote (default: current branch)
+  head, go, to [commit]     move to an earlier commit or a branch
+                            (no commit: full-screen history to pick from)
+  dp                        drop the commits after the one you moved to
+  cc [n]                    combine commits next to each other into one
+                            (no n: pick with fzf, n: the last n commits)
+  merge <from> [to <into>]  merge a branch into another (default: into the current one;
+                            sg merge to main merges the current branch into main);
+                            conflicts open the merge panel
+        -force              settle every conflict with <from>'s version
+        -forcecopy          make <into> an exact copy of <from> (asks twice)
+  diff [path...]            show what sg commit would commit (--stat etc. passed to git)
+  completion zsh            print the zsh Tab setup (fzf pickers)
+`
 
 func main() {
-	fmt.Println("Hello, World!")
+	cmd, args := "", []string{}
+	if len(os.Args) > 1 {
+		cmd, args = os.Args[1], os.Args[2:]
+	}
+
+	var err error
+	switch cmd {
+	case "":
+		err = cmdStatus()
+	case "clone":
+		err = cmdClone(args)
+	case "init":
+		err = cmdInit(args)
+	case "end":
+		err = cmdEnd(args)
+	case "commit", "c":
+		err = cmdCommit(args)
+	case "track", "t":
+		err = cmdTrack(args)
+	case "untrack", "ut":
+		err = cmdUntrack(args)
+	case "nb":
+		err = cmdNewBranch(args)
+	case "sb":
+		err = cmdSwitchBranch(args)
+	case "db":
+		err = cmdDeleteBranch(args)
+	case "connect":
+		err = cmdConnect(args)
+	case "push":
+		err = cmdPush(args)
+	case "update":
+		err = cmdUpdate(args)
+	case "head", "go", "to":
+		err = cmdHead(args)
+	case "dp":
+		err = cmdDeletePostHead(args)
+	case "cc":
+		err = cmdCompressCommits(args)
+	case "merge":
+		err = cmdMerge(args)
+	case "diff":
+		err = cmdDiff(args)
+	case "completion":
+		err = cmdCompletion(args)
+	case "__pick":
+		err = cmdPick(args)
+	case "__graph":
+		err = cmdGraph()
+	case "help", "-h", "--help":
+		fmt.Print(usage)
+	default:
+		err = fmt.Errorf("unknown command %q\n\n%s", cmd, usage)
+	}
+
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "sg:", err)
+		os.Exit(1)
+	}
 }

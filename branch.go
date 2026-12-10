@@ -1,0 +1,301 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
+
+// Unfinished work is set aside per branch as a regular git stash whose
+// message is autosavePrefix + branch, so plain `git stash list` shows it too.
+const autosavePrefix = "sg-autosave: "
+
+// cmdNewBranch implements `sg nb <name>`: create a branch here and switch to
+// it. Uncommitted changes come along, since they usually belong to it.
+func cmdNewBranch(args []string) error {
+	if len(args) != 1 {
+		return errors.New("usage: sg nb <name>")
+	}
+	if err := requireRepo(); err != nil {
+		return err
+	}
+	name := args[0]
+	if !gitOK(".", "check-ref-format", "--branch", name) {
+		return fmt.Errorf("%q isn't a valid branch name", name)
+	}
+	if branchExists(name) {
+		return fmt.Errorf("branch %s already exists (switch to it with sg sb %s)", name, name)
+	}
+	if err := git(".", "switch", "--quiet", "-c", name); err != nil {
+		return err
+	}
+	fmt.Printf("On %s%s%s %s(new branch)%s\n", bold+cyan, name, reset, dim, reset)
+	return nil
+}
+
+// cmdSwitchBranch implements `sg sb <name> [-carry]`. By default each branch
+// keeps its own unfinished work: it's set aside when you leave and restored
+// when you come back. With -carry, uncommitted changes come along instead.
+func cmdSwitchBranch(args []string) error {
+	var name string
+	carry := false
+	for _, a := range args {
+		switch {
+		case a == "-carry" || a == "--carry":
+			carry = true
+		case name == "":
+			name = a
+		default:
+			return errors.New("usage: sg sb <branch> [-carry]")
+		}
+	}
+	if name == "" {
+		return errors.New("usage: sg sb <branch> [-carry]")
+	}
+	if err := requireRepo(); err != nil {
+		return err
+	}
+	if !gitOK(".", "rev-parse", "--verify", "--quiet", "HEAD") {
+		return errors.New("no commits yet, make one with sg commit first")
+	}
+
+	cur, err := gitOutput(".", "branch", "--show-current")
+	if err != nil {
+		return err
+	}
+	if name == cur {
+		fmt.Printf("already on %s\n", name)
+		return nil
+	}
+	if !branchExists(name) && remoteBranches()[name] != 1 {
+		return fmt.Errorf("no branch named %s (create it with sg nb %s)", name, name)
+	}
+	return switchTo(cur, name, false, carry)
+}
+
+// switchTo moves from branch cur ("" when on an old commit) to branch name,
+// or with detach to commit name without a branch. Uncommitted changes are set
+// aside for cur and restored when you come back, or brought along with carry.
+func switchTo(cur, name string, detach, carry bool) error {
+	if mergeInProgress() {
+		return errors.New("finish the update first: fix the conflicts, then sg commit")
+	}
+	changes, err := gitOutput(".", "status", "--porcelain", "-uall")
+	if err != nil {
+		return err
+	}
+	n := 0
+	if changes != "" {
+		n = strings.Count(changes, "\n") + 1
+	}
+	if n > 0 {
+		for _, line := range strings.Split(changes, "\n") {
+			if xy := line[:2]; strings.Contains(xy, "U") || xy == "AA" || xy == "DD" {
+				return errors.New("finish resolving the conflict first (sg shows which files)")
+			}
+		}
+		if cur == "" && !carry {
+			return errors.New("you have uncommitted changes on an old commit, not a branch: commit them (sg c makes a branch for them) or bring them along with -carry")
+		}
+		if _, ok := findAutosave(name); carry && ok {
+			return fmt.Errorf("%s has its own unfinished work set aside, so -carry would mix the two: commit first, or switch without -carry", name)
+		}
+	}
+
+	stashed := n > 0
+	if stashed {
+		msg := autosavePrefix + cur
+		if carry {
+			msg = "sg-carry"
+		}
+		if err := git(".", "stash", "push", "--quiet", "--include-untracked", "-m", msg); err != nil {
+			return err
+		}
+	}
+	switchArgs := []string{"switch", "--quiet", name}
+	if detach {
+		switchArgs = []string{"switch", "--quiet", "--detach", name}
+	}
+	if err := git(".", switchArgs...); err != nil {
+		if stashed {
+			git(".", "stash", "pop", "--quiet")
+		}
+		return err
+	}
+	if !detach {
+		fmt.Printf("On %s%s%s\n", bold+cyan, name, reset)
+	}
+
+	switch {
+	case stashed && carry:
+		if !restoreStash("stash@{0}") {
+			return nil
+		}
+		fmt.Printf("brought %s along\n", plural(n, "uncommitted change"))
+	case stashed:
+		fmt.Printf("%s! %s had %s, set aside until you come back (sg sb %s).%s\n",
+			yellow, cur, plural(n, "uncommitted change"), cur, reset)
+		fmt.Printf("%s  If you forgot to commit, go back and sg commit. To bring changes along instead, use -carry.%s\n", dim, reset)
+	}
+	if !detach && !(stashed && carry) {
+		if ref, ok := restorableAutosave(name); ok && restoreStash(ref) {
+			fmt.Printf("restored your unfinished work on %s\n", name)
+		}
+	}
+	return nil
+}
+
+// cmdDeleteBranch implements `sg db <name>`, asking first if that would lose
+// commits that exist nowhere else or unfinished work set aside for it.
+func cmdDeleteBranch(args []string) error {
+	if len(args) != 1 {
+		return errors.New("usage: sg db <branch>")
+	}
+	if err := requireRepo(); err != nil {
+		return err
+	}
+	name := args[0]
+	if !branchExists(name) {
+		return fmt.Errorf("no branch named %s", name)
+	}
+	cur, err := gitOutput(".", "branch", "--show-current")
+	if err != nil {
+		return err
+	}
+	if name == cur {
+		return fmt.Errorf("you're on %s, switch to another branch first (sg sb <branch>)", name)
+	}
+
+	// Commits only this branch has, i.e. not on any other branch or remote.
+	lost, err := gitOutput(".", "log", "--oneline", name, "--not", "--exclude="+name, "--branches", "--remotes")
+	if err != nil {
+		return err
+	}
+	saved, hasSaved := findAutosave(name)
+	if lost != "" || hasSaved {
+		fmt.Printf("%sDeleting %s will lose:%s\n", yellow, name, reset)
+		if lost != "" {
+			commits := strings.Split(lost, "\n")
+			fmt.Printf("  %s not on any other branch:\n", plural(len(commits), "commit"))
+			for i, c := range commits {
+				if i == 5 {
+					fmt.Printf("    %s… and %d more%s\n", dim, len(commits)-5, reset)
+					break
+				}
+				fmt.Println("    " + c)
+			}
+		}
+		if hasSaved {
+			fmt.Println("  its unfinished work that was set aside")
+		}
+		if !confirm("Delete anyway?") {
+			fmt.Println("cancelled")
+			return nil
+		}
+	}
+
+	upstream, _ := gitOutput(".", "for-each-ref", "--format=%(upstream:short)", "refs/heads/"+name)
+	if err := git(".", "branch", "--quiet", "-D", name); err != nil {
+		return err
+	}
+	if hasSaved {
+		if err := git(".", "stash", "drop", "--quiet", saved); err != nil {
+			return err
+		}
+	}
+	fmt.Printf("deleted %s\n", name)
+	if upstream != "" {
+		fmt.Printf("%s(the copy on %s is kept)%s\n", dim, upstream, reset)
+	}
+	return nil
+}
+
+// orphanedPrefix marks set-aside work that can't be put back on its branch.
+const orphanedPrefix = "sg-orphaned: "
+
+// restorableAutosave returns the set-aside work for branch if it can be put
+// back. Work made on commits the branch no longer has (dropped by sg dp, or
+// replaced by -forcecopy) would clash with unrelated code, so instead it's
+// renamed: it stays in git stash list but isn't restored, and the user is told.
+func restorableAutosave(branch string) (string, bool) {
+	ref, ok := findAutosave(branch)
+	if !ok {
+		return "", false
+	}
+	if gitOK(".", "merge-base", "--is-ancestor", ref+"^1", "refs/heads/"+branch) {
+		return ref, true
+	}
+	sha, err := gitOutput(".", "rev-parse", ref)
+	if err == nil && git(".", "stash", "drop", "--quiet", ref) == nil {
+		git(".", "stash", "store", "-m", orphanedPrefix+branch+" (made on commits the branch no longer has)", sha)
+	}
+	fmt.Printf("%s! %s's unfinished work was made on commits it no longer has, so it wasn't put back.%s\n", yellow, branch, reset)
+	fmt.Printf("%s  It's kept in git stash list as \"%s%s\" if you still need it.%s\n", dim, orphanedPrefix, branch, reset)
+	return "", false
+}
+
+// restoreStash pops a stash entry, warning (and keeping the entry) on conflicts.
+func restoreStash(ref string) bool {
+	if err := git(".", "stash", "pop", "--quiet", ref); err != nil {
+		fmt.Printf("%s! some changes clashed with this branch: fix the files marked with <<<<<<<.%s\n", red, reset)
+		fmt.Printf("%s  A copy is still kept in git stash list.%s\n", dim, reset)
+		return false
+	}
+	return true
+}
+
+// findAutosave returns the stash ref (e.g. "stash@{2}") holding the newest
+// unfinished work set aside for branch.
+func findAutosave(branch string) (string, bool) {
+	ref, ok := autosaves()[branch]
+	return ref, ok
+}
+
+// autosaves maps each branch with work set aside to its newest stash ref.
+func autosaves() map[string]string {
+	refs := map[string]string{}
+	out, err := gitOutput(".", "stash", "list", "--format=%gd%x09%s")
+	if err != nil || out == "" {
+		return refs
+	}
+	for _, line := range strings.Split(out, "\n") {
+		ref, subject, _ := strings.Cut(line, "\t")
+		// subject looks like "On feature: sg-autosave: feature"
+		if i := strings.Index(subject, ": "+autosavePrefix); i >= 0 {
+			branch := subject[i+2+len(autosavePrefix):]
+			if _, seen := refs[branch]; !seen {
+				refs[branch] = ref
+			}
+		}
+	}
+	return refs
+}
+
+func branchExists(name string) bool {
+	return gitOK(".", "rev-parse", "--verify", "--quiet", "refs/heads/"+name)
+}
+
+// remoteBranches counts how many remotes have each branch name, e.g.
+// origin/feature and upstream/feature give {"feature": 2}.
+func remoteBranches() map[string]int {
+	counts := map[string]int{}
+	out, err := gitOutput(".", "for-each-ref", "--format=%(refname)", "refs/remotes")
+	if err != nil || out == "" {
+		return counts
+	}
+	for _, ref := range strings.Split(out, "\n") {
+		parts := strings.SplitN(strings.TrimPrefix(ref, "refs/remotes/"), "/", 2)
+		if len(parts) == 2 && parts[1] != "HEAD" {
+			counts[parts[1]]++
+		}
+	}
+	return counts
+}
+
+// plural formats a count with a noun, e.g. "1 commit" or "3 commits".
+func plural(n int, noun string) string {
+	if n != 1 {
+		noun += "s"
+	}
+	return fmt.Sprintf("%d %s", n, noun)
+}
