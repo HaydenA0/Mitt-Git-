@@ -54,8 +54,8 @@ Deleting branches, dropping or combining commits, and force-pushing all ask firs
 ## Install
 
 ```sh
-git clone https://github.com/HaydenA0/SimpleGit-SG-.git
-cd SimpleGit-SG-
+git clone https://github.com/HaydenA0/Mitt-Git-.git
+cd Mitt-Git-
 ./install.sh
 ```
 

@@ -22,8 +22,8 @@ Everything mitt does, in detail. New here? Start with the [overview](../README.m
 You need **Go 1.27+** and **git 2.40+**. [fzf](https://github.com/junegunn/fzf) is optional: it powers the Tab pickers.
 
 ```sh
-git clone https://github.com/HaydenA0/SimpleGit-SG-.git
-cd SimpleGit-SG-
+git clone https://github.com/HaydenA0/Mitt-Git-.git
+cd Mitt-Git-
 ./install.sh
 ```
 
