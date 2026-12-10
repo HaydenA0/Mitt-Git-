@@ -53,13 +53,27 @@ Deleting branches, dropping or combining commits, and force-pushing all ask firs
 
 ## Install
 
+**Homebrew** (macOS and Linux):
+
+```sh
+brew install HaydenA0/tap/mitt
+```
+
+**Prebuilt binary** (macOS and Linux, Intel and ARM):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/HaydenA0/Mitt-Git-/main/install.sh | sh
+```
+
+**From source** (needs Go 1.27+):
+
 ```sh
 git clone https://github.com/HaydenA0/Mitt-Git-.git
 cd Mitt-Git-
 ./install.sh
 ```
 
-You need Go 1.27+ and git 2.40+ ([fzf](https://github.com/junegunn/fzf) is optional). See the [install guide](docs/README.md#install) for other folders, updating, uninstalling and Tab completion.
+mitt needs git 2.40 or newer ([fzf](https://github.com/junegunn/fzf) is optional). See the [install guide](docs/README.md#install) for other folders, updating, uninstalling and Tab completion.
 
 ## Learn more
 

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -75,6 +76,36 @@ func confirm(question string) bool {
 	answer, _ := readLine()
 	answer = strings.ToLower(strings.TrimSpace(answer))
 	return answer == "y" || answer == "yes"
+}
+
+// minGit is the oldest git mitt works with: merges need
+// `git merge-tree --write-tree --merge-base`, added in git 2.40.
+const minGitMajor, minGitMinor = 2, 40
+
+// requireGit fails with a clear message when git is missing or too old.
+// (macOS ships git 2.39 with its developer tools, for example.)
+func requireGit() error {
+	out, err := exec.Command("git", "--version").Output()
+	if err != nil {
+		return errors.New("git isn't installed (git 2.40 or newer is needed)")
+	}
+	// "git version 2.39.5 (Apple Git-154)" -> 2, 39
+	fields := strings.Fields(string(out))
+	if len(fields) < 3 {
+		return nil
+	}
+	var major, minor int
+	if _, err := fmt.Sscanf(fields[2], "%d.%d", &major, &minor); err != nil {
+		return nil // unusual version string: let git itself complain if needed
+	}
+	if major < minGitMajor || (major == minGitMajor && minor < minGitMinor) {
+		hint := ""
+		if runtime.GOOS == "darwin" {
+			hint = " On macOS: brew install git (Apple's git is too old), then open a new terminal."
+		}
+		return fmt.Errorf("git %d.%d or newer is needed, but `git` is %d.%d.%s", minGitMajor, minGitMinor, major, minor, hint)
+	}
+	return nil
 }
 
 // requireRepo fails with a friendly message outside a git repository.

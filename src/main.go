@@ -38,14 +38,24 @@ commands:
                             (L in the view: who wrote each line)
   diff [path...]            show what mitt commit would commit (--stat etc. passed to git)
   completion zsh            print the zsh Tab setup (fzf pickers)
+  version                   print mitt's version
 `
+
+// version is set when building a release (-ldflags "-X main.version=v1.2.3").
+var version = "dev"
 
 func main() {
 	cmd, args := "", []string{}
 	if len(os.Args) > 1 {
 		cmd, args = os.Args[1], os.Args[2:]
 	}
-	if cmd != "help" && cmd != "-h" && cmd != "--help" && cmd != "completion" {
+	switch cmd {
+	case "help", "-h", "--help", "completion", "version", "--version":
+	default:
+		if err := requireGit(); err != nil {
+			fmt.Fprintln(os.Stderr, "mitt:", err)
+			os.Exit(1)
+		}
 		migrateFromSg()
 	}
 
@@ -97,6 +107,8 @@ func main() {
 		err = cmdGraph()
 	case "help", "-h", "--help":
 		fmt.Print(usage)
+	case "version", "--version":
+		fmt.Println("mitt " + version)
 	default:
 		err = fmt.Errorf("unknown command %q\n\n%s", cmd, usage)
 	}
