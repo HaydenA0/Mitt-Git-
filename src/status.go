@@ -139,39 +139,57 @@ func printCommits() error {
 }
 
 func printChanges() error {
-	out, err := gitRaw(".", "status", "--porcelain=v1", "-z")
-	if err != nil {
-		return err
-	}
 	removed, err := ignoredTracked()
 	if err != nil {
 		return err
 	}
-	isRemoved := map[string]bool{}
-	for _, p := range removed {
-		isRemoved[p] = true
+	// Conflicts come from the real index; everything else is worked out the
+	// way sg commit and sg diff see it (see useCommitIndex), so renames show
+	// as renames and all three always agree.
+	conflicted := map[string]bool{}
+	if out, err := gitOutput(".", "diff", "--name-only", "--diff-filter=U"); err == nil {
+		for _, f := range strings.Split(out, "\n") {
+			if f != "" {
+				conflicted[f] = true
+			}
+		}
+	}
+	cleanup, err := useCommitIndex()
+	if err != nil {
+		return err
+	}
+	out, err := gitRaw(".", "diff", "--cached", "-M", "--name-status", "-z")
+	cleanup()
+	if err != nil {
+		return err
 	}
 
-	var lines []string
+	var lines, added []string
 	entries := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
-	for i := 0; i < len(entries); i++ {
-		if entries[i] == "" {
+	for i := 0; i+1 < len(entries); i += 2 {
+		code, path := entries[i], entries[i+1]
+		label, color := "modified", yellow
+		switch code[0] {
+		case 'A':
+			added = append(added, path)
 			continue
-		}
-		xy, path := entries[i][:2], entries[i][3:]
-		if isRemoved[path] {
-			if xy[0] == 'R' || xy[0] == 'C' {
-				i++
+		case 'D':
+			label, color = "deleted", red
+		case 'R', 'C':
+			label, color = "renamed", cyan
+			if code[0] == 'C' {
+				label = "copied"
 			}
-			continue // listed below as removed
+			i++ // -z gives the new path as one more entry
+			path = path + " → " + entries[i+1]
 		}
-		label, color := describeChange(xy)
-		if xy[0] == 'R' || xy[0] == 'C' {
-			// -z puts the original path of a rename/copy in the next entry.
-			i++
-			path = entries[i] + " → " + path
+		if conflicted[path] {
+			label, color = "conflict", red
 		}
 		lines = append(lines, fmt.Sprintf("  %s%-9s%s %s", color, label, reset, path))
+	}
+	for _, p := range collapseNew(added) {
+		lines = append(lines, fmt.Sprintf("  %s%-9s%s %s", green, "new", reset, p))
 	}
 	for _, p := range summarizePaths(removed) {
 		lines = append(lines, fmt.Sprintf("  %s%-9s%s %s  %sin .gitignore, stays on disk%s", red, "removed", reset, p, dim, reset))
@@ -188,25 +206,32 @@ func printChanges() error {
 	return nil
 }
 
-// describeChange maps a porcelain XY code to a plain word. sg stages
-// everything at commit time, so staged and unstaged changes look the same.
-func describeChange(xy string) (string, string) {
-	switch xy {
-	case "??":
-		return "new", green
-	case "DD", "AU", "UD", "UA", "DU", "AA", "UU":
-		return "conflict", red
+// newFilesShown is how many new files in one top-level folder are listed
+// before they're shown as a single line.
+const newFilesShown = 10
+
+// collapseNew lists new files, but a top-level folder with more than
+// newFilesShown new files becomes one line like "src/ (26 files)".
+func collapseNew(paths []string) []string {
+	groups := map[string][]string{}
+	var order []string
+	for _, p := range paths {
+		key := p
+		if dir, _, nested := strings.Cut(p, "/"); nested {
+			key = dir + "/"
+		}
+		if groups[key] == nil {
+			order = append(order, key)
+		}
+		groups[key] = append(groups[key], p)
 	}
-	switch {
-	case xy[0] == 'R':
-		return "renamed", cyan
-	case xy[0] == 'C':
-		return "copied", cyan
-	case xy[0] == 'A':
-		return "new", green
-	case xy[0] == 'D' || xy[1] == 'D':
-		return "deleted", red
-	default:
-		return "modified", yellow
+	var out []string
+	for _, key := range order {
+		if files := groups[key]; len(files) > newFilesShown {
+			out = append(out, fmt.Sprintf("%s (%d files)", key, len(files)))
+		} else {
+			out = append(out, files...)
+		}
 	}
+	return out
 }
