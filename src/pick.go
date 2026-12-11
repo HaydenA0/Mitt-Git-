@@ -14,18 +14,26 @@ import (
 )
 
 // zshCompletion is printed by `mitt completion zsh`. It wraps Tab so that after
-// `mitt track`, `untrack`, `diff`, `sb`, `db`, `push`, `update`, `go`, `merge`, `overwrite` or `blame` it opens mitt's fzf picker, and
+// `mitt track`, `untrack`, `diff`, `sb`, `db`, `push`, `update`, `go`, `merge`, `overwrite` or `blame`, or after `mitt c ... -only`, it opens mitt's fzf picker, and
 // otherwise does whatever Tab did before. Source it after other plugins that
 // bind Tab.
-const zshCompletion = `# mitt: Tab after "mitt track|untrack|diff|sb|db|push|update|go|merge|overwrite|blame " opens an fzf picker.
+const zshCompletion = `# mitt: Tab after "mitt track|untrack|diff|sb|db|push|update|go|merge|overwrite|blame " or "mitt c ... -only " opens an fzf picker.
 _mitt_prev_tab=${$(bindkey '^I')[2]}
 [[ -z $_mitt_prev_tab || $_mitt_prev_tab == _mitt_tab ]] && _mitt_prev_tab=expand-or-complete
 _mitt_tab() {
   # Only look at the current command, e.g. after "cd src && ".
-  if [[ ${LBUFFER##*[;&|]} =~ '^[[:space:]]*mitt[[:space:]]+(track|untrack|t|ut|diff|switchbranch|sb|deletebranch|db|push|update|head|go|to|merge|overwrite|blame)([[:space:]]|$)' ]]; then
+  local cmd
+  if [[ ${LBUFFER##*[;&|]} =~ '^[[:space:]]*mitt[[:space:]]+(c|commit)[[:space:]].*[[:space:]]-only([[:space:]]|$)' ]]; then
+    # "mitt c message -only <Tab>": the changed files, like mitt diff.
+    [[ -z $match[2] ]] && LBUFFER+=" "
+    cmd=diff
+  elif [[ ${LBUFFER##*[;&|]} =~ '^[[:space:]]*mitt[[:space:]]+(track|untrack|t|ut|diff|switchbranch|sb|deletebranch|db|push|update|head|go|to|merge|overwrite|blame)([[:space:]]|$)' ]]; then
     # "mitt sb<Tab>" with no space yet: add it, then pick.
     [[ -z $match[2] ]] && LBUFFER+=" "
-    local cmd=$match[1] word=${LBUFFER##*[[:space:]]} picked
+    cmd=$match[1]
+  fi
+  if [[ -n $cmd ]]; then
+    local word=${LBUFFER##*[[:space:]]} picked
     picked=$(mitt __pick $cmd "$word" </dev/tty)
     [[ -n $picked ]] && LBUFFER="${LBUFFER%"$word"}$picked "
     zle reset-prompt

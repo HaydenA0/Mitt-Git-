@@ -13,7 +13,8 @@ commands:
   init                      create a repo with a main branch and an initial commit
                             (in an existing git repo: set mitt up, history untouched)
   leave, uninstall          remove mitt from this repo, leaving plain git as it was
-  commit, c "message"       stage everything tracked and commit it
+  commit, c "message"       commit everything tracked
+        -only <path...>     commit only the changes in these files or folders
   track, t [path...]        start tracking paths (no path: show what's tracked)
   untrack, ut <path...>     stop tracking paths (files stay on disk)
   newbranch, nb <name>      new branch: create it and switch to it (changes come along)

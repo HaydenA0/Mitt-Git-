@@ -60,7 +60,7 @@ In a checkout with Go installed, `install.sh` builds mitt and links it into `~/.
 command -v mitt >/dev/null && source <(mitt completion zsh)
 ```
 
-Then Tab after a command opens a picker: files for `track`, `untrack`, `diff` and `blame`; branches for `sb`, `db`, `push`, `update`, `merge` and `overwrite`; the history view for `go`. Everywhere else, Tab does what it did before.
+Then Tab after a command opens a picker: files for `track`, `untrack`, `diff` and `blame`; branches for `sb`, `db`, `push`, `update`, `merge` and `overwrite`; the history view for `go`; changed files after `mitt c ... -only`. Everywhere else, Tab does what it did before.
 
 ## Quick start
 
@@ -85,6 +85,7 @@ Already have a git repo? Run `mitt init` inside it. mitt sets itself up and chan
 | `mitt` | Status: branch, all branches (↑ ahead / ↓ behind), recent commits, what the next commit includes |
 | `mitt init` · `mitt clone <link>` · `mitt leave` (or `mitt uninstall`) | Start a repo, adopt an existing one, clone one, or remove mitt cleanly |
 | `mitt commit "msg"` · `mitt c msg` | Commit everything tracked in one step (quotes optional) |
+| `mitt c msg -only <path...>` | Commit only the changes in some files or folders |
 | `mitt diff [path...]` | Exactly what `mitt commit` would commit (`--stat` and other git diff options work) |
 | `mitt track` · `mitt t [path...]` | Start tracking paths; with no path, show what's tracked |
 | `mitt untrack` · `mitt ut <path...>` | Stop tracking paths (files stay on disk) |
@@ -124,6 +125,19 @@ mitt c fix the login redirect
 ```
 
 Stages everything tracked (new, changed and deleted files) and commits it. There's no `add` step. While a conflict is being fixed, it refuses until the conflicted files no longer have conflict markers (`<<<<<<<`).
+
+**Committing only part of your changes.** Put `-only` after the message, then the files or folders to commit:
+
+```sh
+mitt c fix the login redirect -only src/auth
+mitt c fix a typo -only README.md docs/
+```
+
+Only the changes in those paths go into the commit. Everything else stays in your files, uncommitted, exactly as it was: nothing is "staged" or remembered for later, so plain `mitt` still shows it. `mitt diff src/auth` shows beforehand exactly what such a commit will contain, and Tab after `-only` picks from the changed files.
+
+The usual rules apply inside those paths: only tracked files count (naming an untracked file asks you to `mitt track` it first), and files matching `.gitignore` are removed from the repo. A merge has to be committed whole, so `-only` isn't allowed while one is being finished. If you moved a file, name both the old and the new path, or the commit will only have one half of the move.
+
+The split commits hold code you never ran on its own, since your files still have everything: if it matters, check that each part builds.
 
 ### `mitt diff`
 
