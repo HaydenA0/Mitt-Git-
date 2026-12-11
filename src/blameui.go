@@ -267,10 +267,12 @@ func (m blameModel) View() string {
 		for i := m.listTop; i < min(len(m.changes), m.listTop+h); i++ {
 			list = append(list, m.changeRow(i, lw-2))
 		}
-		lines := m.changeLines(m.changes[m.sel])
-		lines = lines[min(m.diffTop, len(lines)):]
-		for i := range lines {
-			lines[i] = " " + lines[i]
+		// A new slice: changeLines is cached, and indenting it in place
+		// shifted the text one more column on every redraw.
+		var lines []string
+		all := m.changeLines(m.changes[m.sel])
+		for _, l := range all[min(m.diffTop, len(all)):] {
+			lines = append(lines, " "+l)
 		}
 		lb, rb := m.st.focused, m.st.border
 		if m.inDiff {

@@ -96,7 +96,7 @@ Already have a git repo? Run `mitt init` inside it. mitt sets itself up and chan
 | `mitt go` · `mitt to <commit/branch>` | Go to a commit or branch directly |
 | `mitt drop` · `mitt dp` | Drop the commits after the one you moved to |
 | `mitt combine` · `mitt cc [n]` | Combine commits next to each other into one |
-| `mitt blame <file>` | Every change to a file, who made it, and who wrote each line |
+| `mitt blame <file> [-text]` | Every change to a file, who made it, and who wrote each line |
 | `mitt merge <from> [to <into>]` | Merge branches, with a conflict panel when they clash |
 | `mitt overwrite <branch> with <source>` | Make a branch an exact copy of another (or of GitHub's version) |
 | `mitt connect [link]` | Connect to GitHub or another remote, or show the connection |
@@ -241,7 +241,7 @@ The commits must be next to each other on the current branch: other branches' co
 mitt blame src/login.c
 ```
 
-A full-screen view of every change to the file, following renames, with a summary like `7 changes by 2 people: Ann (5), Sam (2)`. The right side shows what each change did to this file. Press `L` to see who wrote each line, and Enter on a line opens the change that wrote it. When piped (`mitt blame f.c | less`) it prints the list as text.
+A full-screen view of every change to the file, following renames, with a summary like `7 changes by 2 people: Ann (5), Sam (2)`. The right side shows what each change did to this file. Press `L` to see who wrote each line, and Enter on a line opens the change that wrote it. `mitt blame f.c -text` prints the list as plain text instead, one change per line (hash, author, age, message), for `less` and `grep`. It does that automatically when piped (`mitt blame f.c | less`).
 
 ## Merging
 

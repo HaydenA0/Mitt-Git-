@@ -125,3 +125,23 @@ func TestBlameHistory(t *testing.T) {
 		t.Errorf("Enter on hello() should open Bob's change, got %q (line mode %v)", m.changes[m.sel].Subject, m.lineMode)
 	}
 }
+
+func TestBlameRedrawDoesNotShift(t *testing.T) {
+	blameRepo(t)
+	changes, err := fileHistory("src/main.c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newBlameModel("src/main.c", changes, lipgloss.NewRenderer(io.Discard))
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 110, Height: 24})
+	m = next.(blameModel)
+	first := ansi.Strip(m.View())
+	for _, k := range []string{"j", "k", "j", "k"} {
+		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)})
+		m = next.(blameModel)
+		m.View()
+	}
+	if got := ansi.Strip(m.View()); got != first {
+		t.Errorf("moving away and back changed the view:\nbefore:\n%s\nafter:\n%s", first, got)
+	}
+}

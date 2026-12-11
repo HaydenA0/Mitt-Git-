@@ -24,13 +24,27 @@ type blameLine struct {
 	Hash, Author, Age, Subject, Text string
 }
 
-// cmdBlame implements `mitt blame <file>`: every change to the file, who made
-// it and what changed, in a full-screen view (or as plain text when the
-// output isn't a terminal). L in the view shows who wrote each line.
+// cmdBlame implements `mitt blame <file> [-text]`: every change to the file,
+// who made it and what changed, in a full-screen view. L in the view shows
+// who wrote each line. With -text, or when the output isn't a terminal, it
+// prints the changes as plain text instead.
 func cmdBlame(args []string) error {
-	if len(args) != 1 {
-		return errors.New("usage: mitt blame <file>")
+	text := false
+	var files []string
+	for _, a := range args {
+		switch {
+		case a == "-text" || a == "--text":
+			text = true
+		case strings.HasPrefix(a, "-"):
+			return fmt.Errorf("unknown flag %s (the only flag is -text)", a)
+		default:
+			files = append(files, a)
+		}
 	}
+	if len(files) != 1 {
+		return errors.New("usage: mitt blame <file> [-text]")
+	}
+	args = files
 	if err := requireRepo(); err != nil {
 		return err
 	}
@@ -54,7 +68,7 @@ func cmdBlame(args []string) error {
 	if len(changes) == 0 {
 		return fmt.Errorf("%s has no commits yet", file)
 	}
-	if fi, err := os.Stdout.Stat(); err != nil || fi.Mode()&os.ModeCharDevice == 0 {
+	if fi, err := os.Stdout.Stat(); text || err != nil || fi.Mode()&os.ModeCharDevice == 0 {
 		printBlame(file, changes)
 		return nil
 	}
@@ -183,13 +197,14 @@ func blameSummary(changes []blameChange) string {
 	return fmt.Sprintf("%s by %d %s: %s", plural(len(changes), "change"), len(people), who, strings.Join(parts, ", "))
 }
 
-// printBlame is the plain-text version, for when the output is piped.
+// printBlame is the plain-text version (-text, or when the output is piped):
+// one change per line, newest first. Colours only in a terminal.
 func printBlame(file string, changes []blameChange) {
-	fmt.Printf("%s: %s\n\n", file, blameSummary(changes))
+	fmt.Printf("%s%s%s: %s\n\n", bold, file, reset, blameSummary(changes))
 	for _, c := range changes {
-		line := fmt.Sprintf("%s  %-16s  %-14s  %s", c.Short, c.Author, c.Age, c.Subject)
+		line := fmt.Sprintf("%s%s%s  %-16s  %s%-14s%s  %s", yellow, c.Short, reset, c.Author, dim, c.Age, reset, c.Subject)
 		if c.Path != file {
-			line += "  (as " + c.Path + ")"
+			line += dim + "  (as " + c.Path + ")" + reset
 		}
 		fmt.Println(line)
 	}

@@ -40,8 +40,8 @@ commands:
   overwrite <branch> with <source>
                             make a branch an exact copy of another, history included
                             (lists what's lost, asks twice; with origin/main: match GitHub)
-  blame <file>              every change to a file, who made it and what changed
-                            (L in the view: who wrote each line)
+  blame <file> [-text]      every change to a file, who made it and what changed
+                            (L in the view: who wrote each line; -text: plain text)
   diff [path...]            show what mitt commit would commit (--stat etc. passed to git)
   completion zsh            print the zsh Tab setup (fzf pickers)
   version                   print mitt's version
