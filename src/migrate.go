@@ -18,9 +18,14 @@ const (
 )
 
 func migrateFromSg() {
+	// Checked quietly first: outside a repo (mitt init, mitt clone) git would
+	// print "fatal: not a git repository".
+	if !gitOK(".", "rev-parse", "--git-dir") {
+		return
+	}
 	gitDir, err := gitOutput(".", "rev-parse", "--absolute-git-dir")
 	if err != nil {
-		return // not in a repo
+		return
 	}
 	old, state := filepath.Join(gitDir, ".sg"), filepath.Join(gitDir, ".mitt")
 	if _, err := os.Stat(old); err == nil {
