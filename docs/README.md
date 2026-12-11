@@ -59,7 +59,7 @@ In a checkout with Go installed, `install.sh` builds mitt and links it into `~/.
 command -v mitt >/dev/null && source <(mitt completion zsh)
 ```
 
-Then Tab after a command opens a picker: files for `track`, `untrack`, `diff` and `blame`; branches for `sb`, `db`, `push`, `update` and `merge`; the history view for `head`. Everywhere else, Tab does what it did before.
+Then Tab after a command opens a picker: files for `track`, `untrack`, `diff` and `blame`; branches for `sb`, `db`, `push`, `update` and `merge`; the history view for `go`. Everywhere else, Tab does what it did before.
 
 ## Quick start
 
@@ -82,17 +82,18 @@ Already have a git repo? Run `mitt init` inside it. mitt sets itself up and chan
 | Command | What it does |
 |---|---|
 | `mitt` | Status: branch, all branches (↑ ahead / ↓ behind), recent commits, what the next commit includes |
-| `mitt init` · `mitt clone <link>` · `mitt end` | Start a repo, adopt an existing one, clone one, or remove mitt cleanly |
+| `mitt init` · `mitt clone <link>` · `mitt leave` (or `mitt uninstall`) | Start a repo, adopt an existing one, clone one, or remove mitt cleanly |
 | `mitt commit "msg"` · `mitt c msg` | Commit everything tracked in one step (quotes optional) |
 | `mitt diff [path...]` | Exactly what `mitt commit` would commit (`--stat` and other git diff options work) |
 | `mitt track` · `mitt t [path...]` | Start tracking paths; with no path, show what's tracked |
 | `mitt untrack` · `mitt ut <path...>` | Stop tracking paths (files stay on disk) |
-| `mitt nb <name>` | New branch from here, and switch to it |
-| `mitt sb <branch> [-carry]` | Switch branch |
-| `mitt db <branch>` | Delete a branch |
-| `mitt head` · `mitt go` · `mitt to [commit/branch]` | Full-screen history graph; go to a commit or branch |
-| `mitt dp` | Drop the commits after the one you moved to |
-| `mitt cc [n]` | Combine commits next to each other into one |
+| `mitt newbranch` · `mitt nb <name>` | New branch from here, and switch to it |
+| `mitt switchbranch` · `mitt sb <branch> [-carry]` | Switch branch |
+| `mitt deletebranch` · `mitt db <branch>` | Delete a branch |
+| `mitt tree` · `mitt log` | Full-screen history graph: look around, pick a commit or branch and go there |
+| `mitt go` · `mitt to <commit/branch>` | Go to a commit or branch directly |
+| `mitt drop` · `mitt dp` | Drop the commits after the one you moved to |
+| `mitt combine` · `mitt cc [n]` | Combine commits next to each other into one |
 | `mitt blame <file>` | Every change to a file, who made it, and who wrote each line |
 | `mitt merge <from> [to <into>]` | Merge branches, with a conflict panel when they clash |
 | `mitt connect [link]` | Connect to GitHub or another remote, or show the connection |
@@ -171,9 +172,9 @@ If the branch's code changed in the meantime and your work clashes with it, the 
 
 ## History
 
-### `mitt head`: the history view
+### `mitt tree`: the history view
 
-`mitt head` (also `mitt go`, `mitt to`) takes over the screen with a graph of all your branches. Each branch has its own lane and colour, with a note where it started, and the selected commit's details and full diff sit beside it.
+`mitt tree` (also `mitt log`) takes over the screen with a graph of all your branches. Each branch has its own lane and colour, with a note where it started, and the selected commit's details and full diff sit beside it.
 
 ```
 ╭─ History ─────────────────────────────────╮╭─ Commit ──────────────────────────╮
@@ -194,15 +195,15 @@ If the branch's code changed in the meantime and your work clashes with it, the 
 | Enter | Go there: a branch's newest commit switches to that branch; any other commit moves you to it |
 | `q` / Esc | Quit, changing nothing |
 
-`mitt go <commit or branch>` goes there directly. Unfinished work is set aside like `sb` does.
+`mitt go <commit or branch>` (or `mitt to`) goes there directly; with nothing after it, it opens the view too. Unfinished work is set aside like `sb` does.
 
 **Committing on an old commit** puts the commit on a new branch, so it isn't lost. mitt asks for a name and suggests one made from the old commit's message.
 
-### `mitt dp`: drop what comes after
+### `mitt drop` (`dp`): drop what comes after
 
-On an old commit, `mitt dp` cuts its branch back to that commit, dropping the commits after it. It lists them and asks first, keeps a backup (`refs/mitt/backup/<branch>`), and prints the undo command.
+On an old commit, `mitt drop` (or `mitt dp`) cuts its branch back to that commit, dropping the commits after it. It lists them and asks first, keeps a backup (`refs/mitt/backup/<branch>`), and prints the undo command.
 
-### `mitt cc`: combine commits
+### `mitt combine` (`cc`): combine commits
 
 ```sh
 mitt cc       # mark the commits in the history view (Space marks, Enter combines)
@@ -296,7 +297,7 @@ It only ever removes commits your branch once contained. If someone else pushed 
 
 - **`mitt init`** in an empty folder creates a repo on `main` with a first commit, tracking nothing. In an existing git repo it sets mitt up there with your history untouched, tracking everything git tracks.
 - **`mitt clone <link>`** clones a repo, tracking everything.
-- **`mitt end`** removes mitt from a repo: its ignore rules, `.git/.mitt/` and its backups. History, branches, remotes and stashes stay exactly as they are, and any work mitt set aside is listed with the git command that restores it. `git status` then behaves as if mitt had never been used. Running `mitt` again later just starts using it again.
+- **`mitt leave`** (or `mitt uninstall`) removes mitt from a repo: its ignore rules, `.git/.mitt/` and its backups. History, branches, remotes and stashes stay exactly as they are, and any work mitt set aside is listed with the git command that restores it. `git status` then behaves as if mitt had never been used. Running `mitt` again later just starts using it again.
 
 ## How mitt stays plain git
 

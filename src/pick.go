@@ -14,15 +14,15 @@ import (
 )
 
 // zshCompletion is printed by `mitt completion zsh`. It wraps Tab so that after
-// `mitt track`, `untrack`, `diff`, `sb`, `db`, `push`, `update` or `head` it opens mitt's fzf picker, and
+// `mitt track`, `untrack`, `diff`, `sb`, `db`, `push`, `update`, `go`, `merge` or `blame` it opens mitt's fzf picker, and
 // otherwise does whatever Tab did before. Source it after other plugins that
 // bind Tab.
-const zshCompletion = `# mitt: Tab after "mitt track|untrack|diff|sb|db|push|update|head " opens an fzf picker.
+const zshCompletion = `# mitt: Tab after "mitt track|untrack|diff|sb|db|push|update|go|merge|blame " opens an fzf picker.
 _mitt_prev_tab=${$(bindkey '^I')[2]}
 [[ -z $_mitt_prev_tab || $_mitt_prev_tab == _mitt_tab ]] && _mitt_prev_tab=expand-or-complete
 _mitt_tab() {
   # Only look at the current command, e.g. after "cd src && ".
-  if [[ ${LBUFFER##*[;&|]} =~ '^[[:space:]]*mitt[[:space:]]+(track|untrack|t|ut|diff|sb|db|push|update|head|go|to|merge|blame)([[:space:]]|$)' ]]; then
+  if [[ ${LBUFFER##*[;&|]} =~ '^[[:space:]]*mitt[[:space:]]+(track|untrack|t|ut|diff|switchbranch|sb|deletebranch|db|push|update|head|go|to|merge|blame)([[:space:]]|$)' ]]; then
     # "mitt sb<Tab>" with no space yet: add it, then pick.
     [[ -z $match[2] ]] && LBUFFER+=" "
     local cmd=$match[1] word=${LBUFFER##*[[:space:]]} picked
@@ -59,6 +59,10 @@ func cmdPick(args []string) error {
 			args[0] = "untrack"
 		case "go", "to":
 			args[0] = "head"
+		case "switchbranch":
+			args[0] = "sb"
+		case "deletebranch":
+			args[0] = "db"
 		case "merge":
 			args[0] = "sb" // the same branches you could switch to
 		}

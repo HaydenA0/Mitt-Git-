@@ -12,22 +12,24 @@ commands:
   clone <repo.link> [dir]   clone a repository
   init                      create a repo with a main branch and an initial commit
                             (in an existing git repo: set mitt up, history untouched)
-  end                       remove mitt from this repo, leaving plain git as it was
+  leave, uninstall          remove mitt from this repo, leaving plain git as it was
   commit, c "message"       stage everything tracked and commit it
   track, t [path...]        start tracking paths (no path: show what's tracked)
   untrack, ut <path...>     stop tracking paths (files stay on disk)
-  nb <name>                 new branch: create it and switch to it (changes come along)
-  sb <branch> [-carry]      switch branch (unfinished work stays with its branch,
+  newbranch, nb <name>      new branch: create it and switch to it (changes come along)
+  switchbranch, sb <branch> [-carry]
+                            switch branch (unfinished work stays with its branch,
                             -carry brings it along instead)
-  db <branch>               delete a branch
+  deletebranch, db <branch> delete a branch
   connect [repo link]       connect to GitHub or another remote (no link: show it)
   push [branch...] [-force] push branches to the remote (default: current branch);
                             -force replaces history you rewrote (dp, cc, -forcecopy)
   update [branch... | all]  pull in new commits from the remote (default: current branch)
-  head, go, to [commit]     move to an earlier commit or a branch
-                            (no commit: full-screen history to pick from)
-  dp                        drop the commits after the one you moved to
-  cc [n]                    combine commits next to each other into one
+  tree, log                 full-screen history of every branch: look around, pick
+                            a commit or branch and go there
+  go, to <commit|branch>    move to an earlier commit or a branch
+  drop, dp                  drop the commits after the one you moved to
+  combine, cc [n]           combine commits next to each other into one
                             (no n: mark them in the history view, n: the last n commits)
   merge <from> [to <into>]  merge a branch into another (default: into the current one;
                             mitt merge to main merges the current branch into main);
@@ -67,19 +69,19 @@ func main() {
 		err = cmdClone(args)
 	case "init":
 		err = cmdInit(args)
-	case "end":
-		err = cmdEnd(args)
+	case "leave", "uninstall", "end": // end: the old name
+		err = cmdLeave(args)
 	case "commit", "c":
 		err = cmdCommit(args)
 	case "track", "t":
 		err = cmdTrack(args)
 	case "untrack", "ut":
 		err = cmdUntrack(args)
-	case "nb":
+	case "newbranch", "nb":
 		err = cmdNewBranch(args)
-	case "sb":
+	case "switchbranch", "sb":
 		err = cmdSwitchBranch(args)
-	case "db":
+	case "deletebranch", "db":
 		err = cmdDeleteBranch(args)
 	case "connect":
 		err = cmdConnect(args)
@@ -87,11 +89,11 @@ func main() {
 		err = cmdPush(args)
 	case "update":
 		err = cmdUpdate(args)
-	case "head", "go", "to":
+	case "tree", "log", "go", "to", "head": // head: the old name
 		err = cmdHead(args)
-	case "dp":
+	case "drop", "dp":
 		err = cmdDeletePostHead(args)
-	case "cc":
+	case "combine", "cc":
 		err = cmdCompressCommits(args)
 	case "merge":
 		err = cmdMerge(args)

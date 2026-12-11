@@ -12,7 +12,7 @@ import (
 )
 
 // The history view: a full-screen commit graph of every local branch with
-// the selected commit's details beside it, used by mitt head to pick where to go.
+// the selected commit's details beside it, used by mitt tree to pick where to go.
 
 // laneColors are the ANSI colours graph lanes cycle through.
 var laneColors = []string{"4", "2", "5", "3", "6", "1"}

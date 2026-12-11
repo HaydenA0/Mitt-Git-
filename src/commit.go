@@ -19,7 +19,7 @@ func cmdCommit(args []string) error {
 	if err := checkConflictMarkers(); err != nil {
 		return err
 	}
-	// On an old commit (mitt head), the commit needs a branch to live on.
+	// On an old commit (mitt go), the commit needs a branch to live on.
 	if cur, _ := gitOutput(".", "branch", "--show-current"); cur == "" &&
 		gitOK(".", "rev-parse", "--verify", "--quiet", "HEAD") && !mergeInProgress() {
 		if err := branchForOldCommit(); err != nil {

@@ -18,14 +18,15 @@ const homeFile = "home"
 // backupRefPrefix holds the old tip of a branch cut by mitt dp, for undoing it.
 const backupRefPrefix = "refs/mitt/backup/"
 
-// cmdHead implements `mitt head [commit]` (also `mitt go` and `mitt to`): move to an
+// cmdHead implements `mitt tree` (also `mitt log`) and `mitt go [commit]` (also
+// `mitt to`): move to an
 // earlier commit to look around. With no commit, the full-screen history view
 // picks one. A branch name, or the newest commit of a branch, switches to that
 // branch instead. Unfinished work is set aside for the branch you leave, as
 // with sb.
 func cmdHead(args []string) error {
 	if len(args) > 1 {
-		return errors.New("usage: mitt head [commit]")
+		return errors.New("usage: mitt go <commit or branch> (or mitt tree to pick one)")
 	}
 	if err := requireRepo(); err != nil {
 		return err
@@ -93,7 +94,7 @@ func cmdHead(args []string) error {
 	if home := homeBranch(); home != "" {
 		back = "mitt sb " + home + " to go back · "
 	}
-	fmt.Printf("%sLook around freely: %ssg c starts a new branch here · mitt dp drops the commits after this one%s\n", dim, back, reset)
+	fmt.Printf("%sLook around freely: %smitt c starts a new branch here · mitt dp drops the commits after this one%s\n", dim, back, reset)
 	return nil
 }
 
@@ -112,7 +113,7 @@ func cmdDeletePostHead(args []string) error {
 		return err
 	}
 	if cur != "" {
-		return fmt.Errorf("you're on the newest commit of %s, nothing comes after it: move back first (mitt head)", cur)
+		return fmt.Errorf("you're on the newest commit of %s, nothing comes after it: move back first (mitt tree)", cur)
 	}
 	home := homeBranch()
 	if home == "" {

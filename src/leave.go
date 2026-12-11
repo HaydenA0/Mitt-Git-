@@ -8,12 +8,12 @@ import (
 	"strings"
 )
 
-// cmdEnd implements `mitt end`: remove everything mitt added to the repo so plain
+// cmdLeave implements `mitt leave` (or `mitt uninstall`): remove everything mitt added to the repo so plain
 // git behaves as if mitt had never been used. History, remotes, upstreams and
 // stashes are left alone; stashes mitt made are listed with how to restore them.
-func cmdEnd(args []string) error {
+func cmdLeave(args []string) error {
 	if len(args) != 0 {
-		return errors.New("usage: mitt end")
+		return errors.New("usage: mitt leave")
 	}
 	if err := requireRepo(); err != nil {
 		return err

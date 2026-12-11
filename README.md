@@ -2,7 +2,7 @@
 
 *Git with a safety mitt.*
 
-<!-- Hero GIF: the history view (mitt head) moving through branches, e.g. ![mitt head](docs/images/history.gif) -->
+<!-- Hero GIF: the history view (mitt tree) moving through branches, e.g. ![mitt tree](docs/images/history.gif) -->
 
 ## A 30-second tour
 
@@ -12,7 +12,7 @@ mitt track src README.md   # choose what mitt cares about
 mitt c first commit        # commit it all, no staging
 mitt nb feature            # new branch
 mitt c add the feature
-mitt head                  # look around your history
+mitt tree                  # look around your history
 mitt merge to main         # merge this branch into main
 mitt push                  # asks where your GitHub repo is, the first time
 ```
@@ -27,9 +27,9 @@ No staging area: `mitt c fix the login` commits everything you track, and plain 
 
 ### See your whole history
 
-`mitt head` opens a full-screen graph of every branch, each in its own lane and colour, with each commit's changes beside it. Pick a commit or a branch and go there.
+`mitt tree` opens a full-screen graph of every branch, each in its own lane and colour, with each commit's changes beside it. Pick a commit or a branch and go there.
 
-<!-- Screenshot: the history view with a diff open, e.g. ![mitt head](docs/images/history.png) -->
+<!-- Screenshot: the history view with a diff open, e.g. ![mitt tree](docs/images/history.png) -->
 
 ### Fix merge conflicts side by side
 
