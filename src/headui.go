@@ -606,20 +606,9 @@ func diffName(line string) string {
 // box draws lines inside a rounded border w wide and h tall, with a title.
 // The focused pane gets a coloured border.
 func (m historyModel) box(title string, lines []string, w, h int, focused bool) string {
-	inner := w - 2
 	b := m.st.border
 	if focused {
 		b = m.st.focused
 	}
-	top := b.Render("╭─ ") + m.st.title.Render(title) + b.Render(" "+strings.Repeat("─", max(0, inner-len(title)-3))+"╮")
-	out := []string{top}
-	for i := 0; i < h-2; i++ {
-		l := ""
-		if i < len(lines) {
-			l = ansi.Truncate(lines[i], inner, "…")
-		}
-		out = append(out, b.Render("│")+l+strings.Repeat(" ", max(0, inner-ansi.StringWidth(l)))+b.Render("│"))
-	}
-	out = append(out, b.Render("╰"+strings.Repeat("─", inner)+"╯"))
-	return strings.Join(out, "\n")
+	return box(b, m.st.title, title, lines, w, h)
 }

@@ -145,3 +145,52 @@ func TestBlameRedrawDoesNotShift(t *testing.T) {
 		t.Errorf("moving away and back changed the view:\nbefore:\n%s\nafter:\n%s", first, got)
 	}
 }
+
+// Tabs and Windows line endings are one character but not one column: every
+// line of every panel must still be exactly the screen's width.
+func TestBlameTabsStayInTheirPanel(t *testing.T) {
+	blameRepo(t)
+	long := strings.Repeat("\tif x { y(); }", 12)
+	write(t, "tabs.sh", "a\r\n\tb\r\n"+long+"\r\n")
+	gitT(t, "add", "-A")
+	gitT(t, "commit", "-qm", "Tabs")
+	changes, err := fileHistory("tabs.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newBlameModel("tabs.sh", changes, lipgloss.NewRenderer(io.Discard))
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 90, Height: 20})
+	m = next.(blameModel)
+	check := func(when string) {
+		t.Helper()
+		for i, line := range strings.Split(m.View(), "\n") {
+			if strings.ContainsAny(line, "\t\r") {
+				t.Errorf("%s: line %d still has a tab or \\r: %q", when, i, line)
+			}
+			if w := ansi.StringWidth(line); w > 90 {
+				t.Errorf("%s: line %d is %d wide, the screen is 90:\n%s", when, i, w, ansi.Strip(line))
+			}
+		}
+	}
+	check("changes")
+	for _, k := range []string{"l", "j", "j", "L"} {
+		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)})
+		m = next.(blameModel)
+		check("after " + k)
+	}
+
+	rows, err := loadGraph()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newHistoryModel(rows, lipgloss.NewRenderer(io.Discard), "On main")
+	nh, _ := h.Update(tea.WindowSizeMsg{Width: 90, Height: 20})
+	h = nh.(historyModel)
+	nh, _ = h.Update(tea.KeyMsg{Type: tea.KeyRight})
+	h = nh.(historyModel)
+	for i, line := range strings.Split(h.View(), "\n") {
+		if strings.ContainsAny(line, "\t\r") || ansi.StringWidth(line) > 90 {
+			t.Errorf("history view line %d spills or has a tab: %q", i, ansi.Strip(line))
+		}
+	}
+}
