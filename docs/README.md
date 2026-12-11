@@ -11,7 +11,8 @@ Everything mitt does, in detail. New here? Start with the [overview](../README.m
 - [Tracking](#tracking)
 - [Branches](#branches)
 - [History](#history): the history view, `dp`, `cc`, `blame`
-- [Merging](#merging): the merge panel, partial merges, flags
+- [Merging](#merging): the merge panel, partial merges, `-force`
+- [Overwriting a branch](#overwriting-a-branch): `overwrite`, matching GitHub again
 - [Working with GitHub](#working-with-github): connect, push, update, `push -force`
 - [Starting, adopting and leaving](#starting-adopting-and-leaving)
 - [How mitt stays plain git](#how-mitt-stays-plain-git)
@@ -59,7 +60,7 @@ In a checkout with Go installed, `install.sh` builds mitt and links it into `~/.
 command -v mitt >/dev/null && source <(mitt completion zsh)
 ```
 
-Then Tab after a command opens a picker: files for `track`, `untrack`, `diff` and `blame`; branches for `sb`, `db`, `push`, `update` and `merge`; the history view for `go`. Everywhere else, Tab does what it did before.
+Then Tab after a command opens a picker: files for `track`, `untrack`, `diff` and `blame`; branches for `sb`, `db`, `push`, `update`, `merge` and `overwrite`; the history view for `go`. Everywhere else, Tab does what it did before.
 
 ## Quick start
 
@@ -96,6 +97,7 @@ Already have a git repo? Run `mitt init` inside it. mitt sets itself up and chan
 | `mitt combine` · `mitt cc [n]` | Combine commits next to each other into one |
 | `mitt blame <file>` | Every change to a file, who made it, and who wrote each line |
 | `mitt merge <from> [to <into>]` | Merge branches, with a conflict panel when they clash |
+| `mitt overwrite <branch> with <source>` | Make a branch an exact copy of another (or of GitHub's version) |
 | `mitt connect [link]` | Connect to GitHub or another remote, or show the connection |
 | `mitt push [branch...] [-force]` | Push branches (`-force` replaces history you rewrote) |
 | `mitt update [branch... \| all]` | Pull in new commits from the remote |
@@ -258,12 +260,24 @@ Decisions are saved as you make them: quit, run the same `mitt merge` again, and
 
 **Partial merges.** Finishing with conflicts still undecided makes a partial merge. Undecided conflicts keep your version for now, and the commit isn't recorded as a merge, so the next `mitt merge` offers them again. Nothing is ever silently skipped. Only a merge with every conflict decided is recorded as a merge.
 
-### Flags
+### `-force`
 
-- **`-force`**: a normal merge, except that wherever the two branches clash, the "from" branch's version wins. Everything that doesn't clash, including your own edits elsewhere in the same file, is kept.
-- **`-forcecopy`**: makes the "into" branch an exact copy of the "from" branch, history included. It lists what would be lost, asks twice (the second time you type the branch name), and keeps a backup.
+`mitt merge feature -force` is a normal merge, except that wherever the two branches clash, the "from" branch's version wins. Everything that doesn't clash, including your own edits elsewhere in the same file, is kept.
 
 `mitt update` uses the same panel when pulled commits clash with yours.
+
+## Overwriting a branch
+
+Sometimes you don't want to combine two branches, you want one to replace the other:
+
+```sh
+mitt overwrite main with feature       # the experiment won: main becomes exactly feature
+mitt overwrite main with origin/main   # main is a mess: make it match GitHub again
+```
+
+The branch after `overwrite` becomes an exact copy of the one after `with`, history included; the source can be any branch, a remote's branch or a commit. Before anything changes, mitt lists what would be lost (commits that exist on no other branch, and uncommitted changes if it's the branch you're on), asks, then asks you to type the branch name. It keeps a backup and prints the undo command. If the old commits were already pushed, `mitt push -force` replaces them on the remote.
+
+(`mitt merge -forcecopy` was the old way to do this.)
 
 ## Working with GitHub
 
@@ -280,7 +294,7 @@ mitt update                                   # current branch (or: mitt update 
 
 ### `mitt push -force`
 
-After rewriting history that's already pushed (`mitt dp`, `mitt cc`, `mitt merge -forcecopy`), a normal push is refused. `mitt push -force` replaces the old commits on the remote:
+After rewriting history that's already pushed (`mitt dp`, `mitt cc`, `mitt overwrite`), a normal push is refused. `mitt push -force` replaces the old commits on the remote:
 
 ```
 This replaces main on origin: 2 commits there will be replaced by your 1 commit.
@@ -308,7 +322,7 @@ It only ever removes commits your branch once contained. If someone else pushed 
   - notes about rewritten branches.
 - **Tracking rules** live in a marked block in `.git/info/exclude`. Your own lines there are left alone.
 - **Unfinished work** set aside by mitt is a normal git stash labelled `mitt-autosave: <branch>`, so `git stash list` shows it.
-- **Backups** from `dp`, `cc` and `-forcecopy` are refs under `refs/mitt/backup/`.
+- **Backups** from `dp`, `cc` and `overwrite` are refs under `refs/mitt/backup/`.
 - **Merges, partial merges and combined commits** are ordinary commits.
 
 ## Development

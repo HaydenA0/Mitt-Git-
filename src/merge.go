@@ -108,7 +108,7 @@ func (p *mergePlan) conflicts() int {
 	return n
 }
 
-// cmdMerge implements `mitt merge <from> [to <into>] [-force | -forcecopy]`.
+// cmdMerge implements `mitt merge <from> [to <into>] [-force]`.
 // into defaults to the current branch, and `mitt merge to <into>` merges the
 // current branch into another.
 func cmdMerge(args []string) error {
@@ -119,17 +119,17 @@ func cmdMerge(args []string) error {
 		case "-force", "--force":
 			mode = "force"
 		case "-forcecopy", "--forcecopy":
-			mode = "forcecopy"
+			return errors.New("-forcecopy is now its own command: mitt overwrite <branch> with <source>")
 		case "-gentle", "--gentle":
 			return errors.New("-gentle was dropped: run mitt merge without a flag and leave the conflicts undecided to take only the clean parts")
 		default:
 			if strings.HasPrefix(a, "-") {
-				return fmt.Errorf("unknown flag %s (use -force or -forcecopy)", a)
+				return fmt.Errorf("unknown flag %s (the only flag is -force)", a)
 			}
 			names = append(names, a)
 		}
 	}
-	usage := errors.New("usage: mitt merge <from branch> [to <into branch>] [-force | -forcecopy]")
+	usage := errors.New("usage: mitt merge <from branch> [to <into branch>] [-force]")
 	if len(names) > 0 && names[0] == "to" {
 		names = append([]string{""}, names...) // "mitt merge to main": from the current branch
 	}
@@ -174,9 +174,6 @@ func cmdMerge(args []string) error {
 		return errors.New("a branch can't be merged into itself")
 	}
 
-	if mode == "forcecopy" {
-		return forceCopy(from, into, cur)
-	}
 	if into == cur {
 		if dirty, _ := gitOutput(".", "status", "--porcelain"); dirty != "" {
 			return fmt.Errorf("you have uncommitted changes on %s: commit them first (mitt c), then mitt merge", into)
@@ -643,76 +640,6 @@ func conflictKey(parts ...string) string {
 // isBinary uses git's rule of thumb: a NUL byte near the start.
 func isBinary(s string) bool {
 	return strings.Contains(s[:min(len(s), 8000)], "\x00")
-}
-
-// forceCopy implements -forcecopy: make into an exact copy of from. It lists
-// what into loses, asks twice (the second time by typing the branch name),
-// and keeps a backup.
-func forceCopy(from, into, cur string) error {
-	fromRev, err := gitOutput(".", "rev-parse", from+"^{commit}")
-	if err != nil {
-		return err
-	}
-	intoRev, err := gitOutput(".", "rev-parse", "refs/heads/"+into)
-	if err != nil {
-		return err
-	}
-	if fromRev == intoRev {
-		fmt.Printf("%s is already a copy of %s\n", into, from)
-		return nil
-	}
-
-	fmt.Printf("%sThis makes %s an exact copy of %s.%s\n", yellow, into, from, reset)
-	lostAny := false
-	lost, _ := gitOutput(".", "log", "--oneline", intoRev, "--not", fromRev, "--exclude="+into, "--branches", "--remotes")
-	if lost != "" {
-		lostAny = true
-		commits := strings.Split(lost, "\n")
-		fmt.Printf("Lost from %s, %s not on any other branch:\n", into, plural(len(commits), "commit"))
-		for i, c := range commits {
-			if i == 10 {
-				fmt.Printf("  %s… and %d more%s\n", dim, len(commits)-10, reset)
-				break
-			}
-			fmt.Println("  " + c)
-		}
-	}
-	if into == cur {
-		if dirty, _ := gitOutput(".", "status", "--porcelain", "--untracked-files=no"); dirty != "" {
-			lostAny = true
-			fmt.Printf("Lost: uncommitted changes to %s\n", plural(strings.Count(dirty, "\n")+1, "file"))
-		}
-	}
-	if !lostAny {
-		fmt.Printf("%s has nothing of its own that would be lost.\n", into)
-	}
-	warnIfPushed(into, intoRev)
-
-	if !confirm("Continue?") {
-		fmt.Println("cancelled")
-		return nil
-	}
-	fmt.Printf("Type the branch name to confirm (%s): ", into)
-	if answer, _ := readLine(); strings.TrimSpace(answer) != into {
-		fmt.Println("cancelled, the name didn't match")
-		return nil
-	}
-
-	if err := git(".", "update-ref", backupRefPrefix+into, intoRev); err != nil {
-		return err
-	}
-	undo := "git branch -f " + into + " " + intoRev[:7]
-	if into == cur {
-		if err := git(".", "reset", "--hard", "--quiet", fromRev); err != nil {
-			return err
-		}
-		undo = "git reset --hard " + intoRev[:7]
-	} else if err := git(".", "update-ref", "refs/heads/"+into, fromRev, intoRev); err != nil {
-		return err
-	}
-	noteRewrite(into)
-	fmt.Printf("%s is now a copy of %s %s(undo: %s)%s\n", into, from, dim, undo, reset)
-	return nil
 }
 
 // gitEnv runs a git command with extra environment variables and stdin,

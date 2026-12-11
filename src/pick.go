@@ -14,15 +14,15 @@ import (
 )
 
 // zshCompletion is printed by `mitt completion zsh`. It wraps Tab so that after
-// `mitt track`, `untrack`, `diff`, `sb`, `db`, `push`, `update`, `go`, `merge` or `blame` it opens mitt's fzf picker, and
+// `mitt track`, `untrack`, `diff`, `sb`, `db`, `push`, `update`, `go`, `merge`, `overwrite` or `blame` it opens mitt's fzf picker, and
 // otherwise does whatever Tab did before. Source it after other plugins that
 // bind Tab.
-const zshCompletion = `# mitt: Tab after "mitt track|untrack|diff|sb|db|push|update|go|merge|blame " opens an fzf picker.
+const zshCompletion = `# mitt: Tab after "mitt track|untrack|diff|sb|db|push|update|go|merge|overwrite|blame " opens an fzf picker.
 _mitt_prev_tab=${$(bindkey '^I')[2]}
 [[ -z $_mitt_prev_tab || $_mitt_prev_tab == _mitt_tab ]] && _mitt_prev_tab=expand-or-complete
 _mitt_tab() {
   # Only look at the current command, e.g. after "cd src && ".
-  if [[ ${LBUFFER##*[;&|]} =~ '^[[:space:]]*mitt[[:space:]]+(track|untrack|t|ut|diff|switchbranch|sb|deletebranch|db|push|update|head|go|to|merge|blame)([[:space:]]|$)' ]]; then
+  if [[ ${LBUFFER##*[;&|]} =~ '^[[:space:]]*mitt[[:space:]]+(track|untrack|t|ut|diff|switchbranch|sb|deletebranch|db|push|update|head|go|to|merge|overwrite|blame)([[:space:]]|$)' ]]; then
     # "mitt sb<Tab>" with no space yet: add it, then pick.
     [[ -z $match[2] ]] && LBUFFER+=" "
     local cmd=$match[1] word=${LBUFFER##*[[:space:]]} picked
@@ -67,7 +67,7 @@ func cmdPick(args []string) error {
 			args[0] = "sb" // the same branches you could switch to
 		}
 	}
-	if len(args) == 0 || !slices.Contains([]string{"track", "untrack", "diff", "sb", "db", "push", "update", "head", "merge", "blame"}, args[0]) {
+	if len(args) == 0 || !slices.Contains([]string{"track", "untrack", "diff", "sb", "db", "push", "update", "head", "merge", "overwrite", "blame"}, args[0]) {
 		return errors.New("usage: mitt __pick track|untrack|diff|sb|db|push|update|head [query]")
 	}
 	if err := requireRepo(); err != nil {
@@ -99,7 +99,7 @@ func cmdPick(args []string) error {
 		cands, err = changedFiles()
 	case "blame":
 		cands, err = committedFiles()
-	case "sb", "db", "push", "update":
+	case "sb", "db", "push", "update", "overwrite":
 		cands, err = branchCandidates(args[0])
 	default:
 		cands, err = trackCandidates(args[0] == "track")
@@ -108,7 +108,7 @@ func cmdPick(args []string) error {
 		return err
 	}
 
-	multi := args[0] != "sb" && args[0] != "db" && args[0] != "blame"
+	multi := args[0] != "sb" && args[0] != "db" && args[0] != "overwrite" && args[0] != "blame"
 	picked, err := fzf(cands, args[0], query, multi)
 	if err != nil {
 		return err
@@ -149,9 +149,10 @@ func fzf(cands []string, prompt, query string, multi bool, extra ...string) ([]s
 	return picked, nil
 }
 
-// branchCandidates lists local branches for sb/db/push: sb and db leave out
-// the current branch (sb adds branches that only exist on one remote), while
-// push lists the current branch first.
+// branchCandidates lists local branches for sb/db/push/overwrite: sb and db
+// leave out the current branch (sb adds branches that only exist on one
+// remote), push lists the current branch first, and overwrite lists every
+// branch, the current one first, then the remotes' branches (origin/main).
 func branchCandidates(mode string) ([]string, error) {
 	cur, err := gitOutput(".", "branch", "--show-current")
 	if err != nil {
@@ -168,7 +169,7 @@ func branchCandidates(mode string) ([]string, error) {
 		switch {
 		case b == "":
 		case mode == "update" && !hasUpstream(b):
-		case b == cur && (mode == "push" || mode == "update"):
+		case b == cur && (mode == "push" || mode == "update" || mode == "overwrite"):
 			cands = append([]string{b}, cands...)
 		case b != cur:
 			cands = append(cands, b)
@@ -176,6 +177,14 @@ func branchCandidates(mode string) ([]string, error) {
 	}
 	if mode == "update" {
 		cands = append([]string{"all"}, cands...)
+	}
+	if mode == "overwrite" {
+		remote, _ := gitOutput(".", "for-each-ref", "--format=%(refname:short)", "refs/remotes")
+		for _, b := range strings.Split(remote, "\n") {
+			if b != "" && !strings.HasSuffix(b, "/HEAD") && strings.Contains(b, "/") {
+				cands = append(cands, b)
+			}
+		}
 	}
 	if mode == "sb" {
 		var remote []string

@@ -23,7 +23,7 @@ commands:
   deletebranch, db <branch> delete a branch
   connect [repo link]       connect to GitHub or another remote (no link: show it)
   push [branch...] [-force] push branches to the remote (default: current branch);
-                            -force replaces history you rewrote (dp, cc, -forcecopy)
+                            -force replaces history you rewrote (dp, cc, overwrite)
   update [branch... | all]  pull in new commits from the remote (default: current branch)
   tree, log                 full-screen history of every branch: look around, pick
                             a commit or branch and go there
@@ -35,7 +35,9 @@ commands:
                             mitt merge to main merges the current branch into main);
                             conflicts open the merge panel
         -force              settle every conflict with <from>'s version
-        -forcecopy          make <into> an exact copy of <from> (asks twice)
+  overwrite <branch> with <source>
+                            make a branch an exact copy of another, history included
+                            (lists what's lost, asks twice; with origin/main: match GitHub)
   blame <file>              every change to a file, who made it and what changed
                             (L in the view: who wrote each line)
   diff [path...]            show what mitt commit would commit (--stat etc. passed to git)
@@ -97,6 +99,8 @@ func main() {
 		err = cmdCompressCommits(args)
 	case "merge":
 		err = cmdMerge(args)
+	case "overwrite":
+		err = cmdOverwrite(args)
 	case "blame":
 		err = cmdBlame(args)
 	case "diff":

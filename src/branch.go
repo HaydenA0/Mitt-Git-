@@ -245,7 +245,7 @@ const orphanedPrefix = "mitt-orphaned: "
 
 // restorableAutosave returns the set-aside work for branch if it can be put
 // back. Work made on commits the branch no longer has (dropped by mitt dp, or
-// replaced by -forcecopy) would clash with unrelated code, so instead it's
+// replaced by mitt overwrite) would clash with unrelated code, so instead it's
 // renamed: it stays in git stash list but isn't restored, and the user is told.
 func restorableAutosave(branch string) (string, bool) {
 	ref, ok := findAutosave(branch)
