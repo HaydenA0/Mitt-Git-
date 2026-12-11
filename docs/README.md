@@ -10,7 +10,7 @@ Everything mitt does, in detail. New here? Start with the [overview](../README.m
 - [Everyday work](#everyday-work): status, commit, diff
 - [Tracking](#tracking)
 - [Branches](#branches)
-- [History](#history): the history view, `dp`, `cc`, `blame`
+- [History](#history): the history view, `log`, `dp`, `cc`, `blame`
 - [Merging](#merging): the merge panel, partial merges, `-force`
 - [Overwriting a branch](#overwriting-a-branch): `overwrite`, matching GitHub again
 - [Working with GitHub](#working-with-github): connect, push, update, `push -force`
@@ -91,7 +91,8 @@ Already have a git repo? Run `mitt init` inside it. mitt sets itself up and chan
 | `mitt newbranch` · `mitt nb <name>` | New branch from here, and switch to it |
 | `mitt switchbranch` · `mitt sb <branch> [-carry]` | Switch branch |
 | `mitt deletebranch` · `mitt db <branch>` | Delete a branch |
-| `mitt tree` · `mitt log` | Full-screen history graph: look around, pick a commit or branch and go there |
+| `mitt tree` | Full-screen history graph: look around, pick a commit or branch and go there |
+| `mitt log [n]` | The same history as plain text, for `less`, `grep` and scripts |
 | `mitt go` · `mitt to <commit/branch>` | Go to a commit or branch directly |
 | `mitt drop` · `mitt dp` | Drop the commits after the one you moved to |
 | `mitt combine` · `mitt cc [n]` | Combine commits next to each other into one |
@@ -176,7 +177,7 @@ If the branch's code changed in the meantime and your work clashes with it, the 
 
 ### `mitt tree`: the history view
 
-`mitt tree` (also `mitt log`) takes over the screen with a graph of all your branches. Each branch has its own lane and colour, with a note where it started, and the selected commit's details and full diff sit beside it.
+`mitt tree` takes over the screen with a graph of all your branches. Each branch has its own lane and colour, with a note where it started, and the selected commit's details and full diff sit beside it.
 
 ```
 ╭─ History ─────────────────────────────────╮╭─ Commit ──────────────────────────╮
@@ -200,6 +201,26 @@ If the branch's code changed in the meantime and your work clashes with it, the 
 `mitt go <commit or branch>` (or `mitt to`) goes there directly; with nothing after it, it opens the view too. Unfinished work is set aside like `sb` does.
 
 **Committing on an old commit** puts the commit on a new branch, so it isn't lost. mitt asks for a name and suggests one made from the old commit's message.
+
+### `mitt log`: history as text
+
+`mitt log` prints the same graph as plain text, one commit per line, and exits, so it works with other tools:
+
+```sh
+mitt log                 # every commit on every branch
+mitt log 20              # only the newest 20
+mitt log | grep login    # find a commit, then: mitt go <its hash>
+mitt log | less
+```
+
+```
+  ●  52ac886 [fix] Fix the typo (1 hour ago, Sam)
+◉ │  e60c834 [main] Add the login page (2 hours ago, Sam)
+├─╯  fix started here
+●  a86e21b Start the project (1 day ago, Sam)
+```
+
+In a terminal it's in colour. Piped into another command it's plain text.
 
 ### `mitt drop` (`dp`): drop what comes after
 

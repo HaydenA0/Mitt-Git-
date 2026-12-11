@@ -284,3 +284,43 @@ func TestHistoryPickMode(t *testing.T) {
 		t.Errorf("picked %v, want E, D and the merge (newest first) %v", m.pick.done, want)
 	}
 }
+
+func TestLogText(t *testing.T) {
+	testRepo(t)
+	rows, err := loadGraphN(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for _, r := range rows {
+		lines = append(lines, ansi.Strip(logLine(r)))
+	}
+	text := strings.Join(lines, "\n")
+	t.Log("\n" + text)
+	for _, want := range []string{"[main] E (", "[fix] X1 (", "[feature] F2 (", "feature started here", ", T)"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("mitt log is missing %q", want)
+		}
+	}
+	for _, l := range lines {
+		if strings.HasSuffix(l, " ") {
+			t.Errorf("trailing space: %q", l)
+		}
+	}
+	if n := countCommits(rows); n != 9 {
+		t.Errorf("mitt log shows %d commits, want all 9", n)
+	}
+	if rows, _ := loadGraphN(3); countCommits(rows) != 3 {
+		t.Errorf("mitt log 3 should show 3 commits, got %d", countCommits(rows))
+	}
+}
+
+func countCommits(rows []graphRow) int {
+	n := 0
+	for _, r := range rows {
+		if r.Commit != nil {
+			n++
+		}
+	}
+	return n
+}

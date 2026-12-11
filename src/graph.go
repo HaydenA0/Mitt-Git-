@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"sort"
 	"strconv"
@@ -42,9 +44,18 @@ type graphRow struct {
 // loadGraph reads every local branch's history (plus HEAD) and lays it out,
 // newest first.
 func loadGraph() ([]graphRow, error) {
-	out, err := gitRaw(".", "log", "--branches", "HEAD", "--topo-order",
-		fmt.Sprintf("-n%d", graphLimit), "--decorate-refs=refs/heads", "--decorate-refs=HEAD",
-		"--format=%H%x1f%h%x1f%P%x1f%s%x1f%an%x1f%ar%x1f%D%x1e")
+	return loadGraphN(graphLimit)
+}
+
+// loadGraphN is loadGraph for the newest limit commits (0: all of them).
+func loadGraphN(limit int) ([]graphRow, error) {
+	args := []string{"log", "--branches", "HEAD", "--topo-order",
+		"--decorate-refs=refs/heads", "--decorate-refs=HEAD",
+		"--format=%H%x1f%h%x1f%P%x1f%s%x1f%an%x1f%ar%x1f%D%x1e"}
+	if limit > 0 {
+		args = append(args, fmt.Sprintf("-n%d", limit))
+	}
+	out, err := gitRaw(".", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -399,32 +410,71 @@ func indexOf(xs []string, s string) int {
 	return -1
 }
 
-// cmdGraph implements the hidden `mitt __graph`, printing the graph as plain
-// text (used for testing the layout).
-func cmdGraph() error {
+// cmdLog implements `mitt log [n]`: the history graph as plain text on
+// stdout, for less, grep and friends (mitt tree is the interactive view).
+// Each commit is one line: graph, short hash, branches, message, then age and
+// author. Colours only when stdout is a terminal.
+func cmdLog(args []string) error {
+	limit := 0
+	if len(args) > 1 {
+		return errors.New("usage: mitt log [number of commits]")
+	}
+	if len(args) == 1 {
+		n, err := strconv.Atoi(args[0])
+		if err != nil || n < 1 {
+			return errors.New("usage: mitt log [number of commits]")
+		}
+		limit = n
+	}
 	if err := requireRepo(); err != nil {
 		return err
 	}
-	rows, err := loadGraph()
+	rows, err := loadGraphN(limit)
 	if err != nil {
 		return err
 	}
+	out := bufio.NewWriter(os.Stdout)
+	defer out.Flush()
 	for _, r := range rows {
-		var b strings.Builder
-		for _, c := range r.Cells {
-			b.WriteRune(c.Ch)
-		}
-		line := strings.TrimRight(b.String(), " ")
-		if r.Commit != nil {
-			line += "  " + r.Commit.Subject
-			if len(r.Commit.Branches) > 0 {
-				line += "  [" + strings.Join(r.Commit.Branches, ", ") + "]"
-			}
-		}
-		if len(r.Starts) > 0 {
-			line += "  " + strings.Join(r.Starts, ", ") + " started here"
-		}
-		fmt.Println(line)
+		fmt.Fprintln(out, logLine(r))
 	}
 	return nil
+}
+
+// logLine is one row of mitt log.
+func logLine(r graphRow) string {
+	lane := func(color int, text string) string {
+		switch {
+		case reset == "":
+			return text
+		case color < 0:
+			return dim + text + reset
+		}
+		return "\033[3" + laneColors[color%len(laneColors)] + "m" + text + reset
+	}
+	cells := r.Cells
+	for len(cells) > 0 && cells[len(cells)-1].Ch == ' ' {
+		cells = cells[:len(cells)-1]
+	}
+	var b strings.Builder
+	for _, c := range cells {
+		b.WriteString(lane(c.Color, string(c.Ch)))
+	}
+	line := b.String()
+	if r.Commit == nil {
+		if len(r.Starts) > 0 {
+			var names []string
+			for i, name := range r.Starts {
+				names = append(names, lane(r.StartColors[i], name))
+			}
+			line += "  " + strings.Join(names, ", ") + dim + " started here" + reset
+		}
+		return line
+	}
+	c := r.Commit
+	line += "  " + yellow + c.Short + reset + " "
+	for i, name := range c.Branches {
+		line += bold + lane(c.BranchColors[i], "["+name+"]") + " "
+	}
+	return line + c.Subject + dim + " (" + c.Age + ", " + c.Author + ")" + reset
 }

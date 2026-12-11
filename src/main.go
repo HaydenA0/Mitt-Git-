@@ -25,8 +25,10 @@ commands:
   push [branch...] [-force] push branches to the remote (default: current branch);
                             -force replaces history you rewrote (dp, cc, overwrite)
   update [branch... | all]  pull in new commits from the remote (default: current branch)
-  tree, log                 full-screen history of every branch: look around, pick
+  tree                      full-screen history of every branch: look around, pick
                             a commit or branch and go there
+  log [n]                   the same history as plain text (for less, grep, ...);
+                            n: only the newest n commits
   go, to <commit|branch>    move to an earlier commit or a branch
   drop, dp                  drop the commits after the one you moved to
   combine, cc [n]           combine commits next to each other into one
@@ -91,7 +93,7 @@ func main() {
 		err = cmdPush(args)
 	case "update":
 		err = cmdUpdate(args)
-	case "tree", "log", "go", "to", "head": // head: the old name
+	case "tree", "go", "to", "head": // head: the old name
 		err = cmdHead(args)
 	case "drop", "dp":
 		err = cmdDeletePostHead(args)
@@ -109,8 +111,8 @@ func main() {
 		err = cmdCompletion(args)
 	case "__pick":
 		err = cmdPick(args)
-	case "__graph":
-		err = cmdGraph()
+	case "log":
+		err = cmdLog(args)
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	case "version", "--version":

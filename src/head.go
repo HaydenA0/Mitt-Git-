@@ -18,8 +18,8 @@ const homeFile = "home"
 // backupRefPrefix holds the old tip of a branch cut by mitt dp, for undoing it.
 const backupRefPrefix = "refs/mitt/backup/"
 
-// cmdHead implements `mitt tree` (also `mitt log`) and `mitt go [commit]` (also
-// `mitt to`): move to an
+// cmdHead implements `mitt tree` and `mitt go [commit]` (also `mitt to`): move
+// to an
 // earlier commit to look around. With no commit, the full-screen history view
 // picks one. A branch name, or the newest commit of a branch, switches to that
 // branch instead. Unfinished work is set aside for the branch you leave, as
