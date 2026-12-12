@@ -85,7 +85,7 @@ Already have a git repo? Run `mitt init` inside it. mitt sets itself up and chan
 | `mitt` | Status: branch, all branches (↑ ahead / ↓ behind), recent commits, what the next commit includes |
 | `mitt init` · `mitt clone <link>` · `mitt leave` (or `mitt uninstall`) | Start a repo, adopt an existing one, clone one, or remove mitt cleanly |
 | `mitt commit "msg"` · `mitt c msg` | Commit everything tracked in one step (quotes optional) |
-| `mitt c msg -only <path...>` | Commit only the changes in some files or folders |
+| `mitt c msg -only <path...>` | Commit only the changes in some files or folders, or some lines (`file:10-20,42`) |
 | `mitt diff [path...]` | Exactly what `mitt commit` would commit (`--stat` and other git diff options work) |
 | `mitt track` · `mitt t [path...]` | Start tracking paths; with no path, show what's tracked |
 | `mitt untrack` · `mitt ut <path...>` | Stop tracking paths (files stay on disk) |
@@ -137,6 +137,36 @@ Only the changes in those paths go into the commit. Everything else stays in you
 
 The usual rules apply inside those paths: only tracked files count (naming an untracked file asks you to `mitt track` it first), and files matching `.gitignore` are removed from the repo. A merge has to be committed whole, so `-only` isn't allowed while one is being finished. If you moved a file, name both the old and the new path, or the commit will only have one half of the move.
 
+**Committing some lines of a file.** Add the line numbers after the file name, as `file:from-to`, one line, or several separated by commas:
+
+```sh
+mitt diff -lines auth.go                      # every change, with the lines that pick it
+mitt diff auth.go:2,5                          # what that commit would contain
+mitt c add the rate limit todo -only auth.go:5
+mitt c rewrite login -only auth.go:2 README.md # lines and whole files can be mixed
+```
+
+The numbers are the file's lines as it is now, the same numbers your editor shows. Your file never changes, so the numbers stay the same across several commits: read once, then commit piece by piece.
+
+What a range picks follows the changes:
+
+- **Added lines**: exactly the lines you name.
+- **A rewrite** (old lines replaced by new ones): all of it, as soon as your range touches one of its new lines. Half a rewrite is never what you mean.
+- **A deletion** has no line of its own, so it's picked when your range covers the lines on both sides of where it was (line 1 for the top of the file, the last line for the end).
+
+`mitt diff -lines` shows each change with the exact range to use:
+
+```
+auth.go
+  2        ~ rewrote 3 lines into 1: checkPassword(user, pass) …
+  5        + // TODO: rate limit
+  8-9      - deleted: b()
+```
+
+A range that picks nothing is refused with the ranges that would, e.g. `auth.go:3 has no changes (its changes are at 2, 5, 8-9)`. Deleted files, binary files and files matching `.gitignore` can only be committed whole. A file losing its final newline changes its last line, which counts as part of any change right before it.
+
+This is meant for scripts and AI agents. A full-screen picker for doing it by hand (`mitt c -p`) is planned.
+
 The split commits hold code you never ran on its own, since your files still have everything: if it matters, check that each part builds.
 
 ### `mitt diff`
@@ -145,6 +175,8 @@ The split commits hold code you never ran on its own, since your files still hav
 mitt diff               # everything the next commit includes
 mitt diff src/login.c   # just these paths
 mitt diff --stat        # git diff options pass through
+mitt diff -lines        # each change with its line numbers, for -only file:10-20
+mitt diff f.go:10-20    # what mitt c msg -only f.go:10-20 would commit
 ```
 
 New files are included, and renames are detected. It never changes your git state.

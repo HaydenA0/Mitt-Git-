@@ -10,18 +10,36 @@ import (
 
 // cmdDiff implements `mitt diff [path...]`: shows exactly what mitt commit would
 // commit, new files included, without touching the real index. Arguments
-// starting with "-" (e.g. --stat) are passed through to git diff.
+// starting with "-" (e.g. --stat) are passed through to git diff. Paths with
+// lines (file:10-20) show what mitt c msg -only would commit, and -lines
+// lists each change with the line range that picks it.
 func cmdDiff(args []string) error {
 	if err := requireRepo(); err != nil {
 		return err
 	}
 	var opts, paths []string
+	lines, picked := false, false
 	for _, a := range args {
-		if strings.HasPrefix(a, "-") {
+		switch {
+		case a == "-lines" || a == "--lines":
+			lines = true
+		case strings.HasPrefix(a, "-"):
 			opts = append(opts, a)
-		} else {
+		default:
+			if _, isLines, _ := parseLineSpec(a); isLines {
+				picked = true
+			}
 			paths = append(paths, a)
 		}
+	}
+	if lines {
+		if picked {
+			return errors.New("-lines lists the changes in whole files: drop the line numbers")
+		}
+		return printLineChanges(paths)
+	}
+	if picked {
+		return previewOnly(paths, opts)
 	}
 
 	cleanup, err := useCommitIndex()
@@ -56,6 +74,20 @@ func cmdDiff(args []string) error {
 		return nil
 	}
 	return git(".", diff()...)
+}
+
+// previewOnly shows what mitt c msg -only paths would commit, when some of
+// the paths name lines (file:10-20).
+func previewOnly(paths, opts []string) error {
+	cleanup, removed, err := onlyIndex(paths)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	for _, p := range summarizePaths(removed) {
+		fmt.Printf("%sRemoved from the repo%s %s(in .gitignore, stays on disk):%s %s\n", red, reset, dim, reset, p)
+	}
+	return git(".", append(append([]string{"diff", "--cached"}, opts...), "HEAD")...)
 }
 
 // changedFiles lists the files mitt commit would commit, relative to the

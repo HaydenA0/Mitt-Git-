@@ -14,7 +14,8 @@ commands:
                             (in an existing git repo: set mitt up, history untouched)
   leave, uninstall          remove mitt from this repo, leaving plain git as it was
   commit, c "message"       commit everything tracked
-        -only <path...>     commit only the changes in these files or folders
+        -only <path...>     commit only the changes in these files or folders,
+                            or lines: file:10-20,42 (see mitt diff -lines)
   track, t [path...]        start tracking paths (no path: show what's tracked)
   untrack, ut <path...>     stop tracking paths (files stay on disk)
   newbranch, nb <name>      new branch: create it and switch to it (changes come along)
@@ -43,7 +44,9 @@ commands:
                             (lists what's lost, asks twice; with origin/main: match GitHub)
   blame <file> [-text]      every change to a file, who made it and what changed
                             (L in the view: who wrote each line; -text: plain text)
-  diff [path...]            show what mitt commit would commit (--stat etc. passed to git)
+  diff [path...]            show what mitt commit would commit (--stat etc. passed to git);
+                            file:10-20 shows what -only would commit
+        -lines              list each change with the line range that picks it
   completion zsh            print the zsh Tab setup (fzf pickers)
   version                   print mitt's version
 `

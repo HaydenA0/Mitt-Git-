@@ -106,56 +106,17 @@ func checkConflictMarkers() error {
 // commit apply inside paths: only tracked files count, and files matching
 // .gitignore are removed from the repo.
 func commitOnly(msg string, paths []string) error {
-	if mergeInProgress() {
-		return errors.New("a merge is in progress: it has to be committed whole (mitt commit without -only)")
-	}
-	if !gitOK(".", "rev-parse", "--verify", "--quiet", "HEAD") {
-		return errors.New("the first commit can't use -only: commit without it")
-	}
-	for _, p := range paths {
-		_, statErr := os.Stat(p)
-		known, _ := gitOutput(".", "ls-files", "--", p)
-		switch {
-		case statErr != nil && known == "":
-			return fmt.Errorf("no file or folder named %s", p)
-		case known == "" && gitOK(".", "check-ignore", "--quiet", "--", p):
-			return fmt.Errorf("%s isn't tracked: mitt track %s first", p, p)
-		}
-	}
-
-	gitDir, err := gitOutput(".", "rev-parse", "--absolute-git-dir")
+	cleanup, removed, err := onlyIndex(paths)
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(gitDir, ".mitt", "only-index")
-	if err := os.MkdirAll(filepath.Dir(tmp), 0o755); err != nil {
-		return err
-	}
-	os.Remove(tmp)
-	os.Setenv("GIT_INDEX_FILE", tmp)
-	defer func() {
-		os.Unsetenv("GIT_INDEX_FILE")
-		os.Remove(tmp)
-	}()
-	if err := git(".", "read-tree", "HEAD"); err != nil {
-		return err
-	}
-	if err := git(".", append([]string{"add", "-A", "--"}, paths...)...); err != nil {
-		return err
-	}
-	removed, err := ignoredTracked(paths...)
-	if err != nil {
-		return err
-	}
-	if err := unstage(removed, false); err != nil {
-		return err
-	}
+	defer cleanup()
 	out, err := gitRaw(".", "diff", "--cached", "--name-only", "--no-renames", "-z", "HEAD")
 	if err != nil {
 		return err
 	}
 	committed := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
-	if out == "" {
+	if out == "" { // only possible for whole paths: line ranges must pick a change
 		fmt.Println("nothing to commit in " + strings.Join(paths, ", "))
 		return nil
 	}
@@ -179,4 +140,102 @@ func commitOnly(msg string, paths []string) error {
 		fmt.Printf("%s%s still uncommitted (mitt to see them)%s\n", dim, plural(len(left), "other change"), reset)
 	}
 	return nil
+}
+
+// onlyIndex points git (via GIT_INDEX_FILE) at a scratch index holding the
+// last commit plus only the changes in paths: whole files and folders, or
+// lines (file:10-20,42, see lines.go). removed lists files in those paths
+// that the commit removes from the repo for matching .gitignore.
+func onlyIndex(paths []string) (cleanup func(), removed []string, err error) {
+	if mergeInProgress() {
+		return nil, nil, errors.New("a merge is in progress: it has to be committed whole (mitt commit without -only)")
+	}
+	if !gitOK(".", "rev-parse", "--verify", "--quiet", "HEAD") {
+		return nil, nil, errors.New("the first commit can't use -only: commit without it")
+	}
+	var whole []string
+	var specs []lineSpec
+	for _, p := range paths {
+		spec, isLines, err := parseLineSpec(p)
+		if err != nil {
+			return nil, nil, err
+		}
+		if isLines {
+			specs = append(specs, spec)
+			p = spec.path
+		} else {
+			whole = append(whole, p)
+		}
+		_, statErr := os.Stat(p)
+		known, _ := gitOutput(".", "ls-files", "--", p)
+		switch {
+		case statErr != nil && known == "":
+			return nil, nil, fmt.Errorf("no file or folder named %s", p)
+		case known == "" && gitOK(".", "check-ignore", "--quiet", "--", p):
+			return nil, nil, fmt.Errorf("%s isn't tracked: mitt track %s first", p, p)
+		}
+	}
+
+	// Lines are worked out against what a full commit would commit.
+	picks := map[string]fileChange{}
+	if len(specs) > 0 {
+		var specPaths []string
+		for _, sp := range specs {
+			specPaths = append(specPaths, sp.path)
+		}
+		changes, err := fileChanges(specPaths...)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, fc := range changes {
+			picks[fc.path] = fc
+		}
+	}
+
+	gitDir, err := gitOutput(".", "rev-parse", "--absolute-git-dir")
+	if err != nil {
+		return nil, nil, err
+	}
+	tmp := filepath.Join(gitDir, ".mitt", "only-index")
+	if err := os.MkdirAll(filepath.Dir(tmp), 0o755); err != nil {
+		return nil, nil, err
+	}
+	os.Remove(tmp)
+	os.Setenv("GIT_INDEX_FILE", tmp)
+	cleanup = func() {
+		os.Unsetenv("GIT_INDEX_FILE")
+		os.Remove(tmp)
+	}
+	fail := func(err error) (func(), []string, error) {
+		cleanup()
+		return nil, nil, err
+	}
+	if err := git(".", "read-tree", "HEAD"); err != nil {
+		return fail(err)
+	}
+	if len(whole) > 0 {
+		if err := git(".", append([]string{"add", "-A", "--"}, whole...)...); err != nil {
+			return fail(err)
+		}
+		if removed, err = ignoredTracked(whole...); err != nil {
+			return fail(err)
+		}
+		if err := unstage(removed, false); err != nil {
+			return fail(err)
+		}
+	}
+	for _, sp := range specs {
+		root, err := rootPath(sp.path)
+		if err != nil {
+			return fail(err)
+		}
+		fc, ok := picks[root]
+		if !ok {
+			return fail(fmt.Errorf("%s has no changes", sp.path))
+		}
+		if err := stageLines(fc, sp.ranges); err != nil {
+			return fail(err)
+		}
+	}
+	return cleanup, removed, nil
 }
