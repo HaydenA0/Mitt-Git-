@@ -16,6 +16,7 @@ commands:
   commit, c "message"       commit everything tracked
         -only <path...>     commit only the changes in these files or folders,
                             or lines: file:10-20,42 (see mitt diff -lines)
+  uncommit, uc              take back the last commit, leaving its changes in your files
   track, t [path...]        start tracking paths (no path: show what's tracked)
   untrack, ut <path...>     stop tracking paths (files stay on disk)
   newbranch, nb <name>      new branch: create it and switch to it (changes come along)
@@ -25,7 +26,7 @@ commands:
   deletebranch, db <branch> delete a branch
   connect [repo link]       connect to GitHub or another remote (no link: show it)
   push [branch...] [-force] push branches to the remote (default: current branch);
-                            -force replaces history you rewrote (dp, cc, overwrite)
+                            -force replaces history you rewrote (dp, cc, uc, split, overwrite)
   update [branch... | all]  pull in new commits from the remote (default: current branch)
   tree                      full-screen history of every branch: look around, pick
                             a commit or branch and go there
@@ -106,6 +107,8 @@ func main() {
 		err = cmdUpdate(args)
 	case "tree", "go", "to", "head": // head: the old name
 		err = cmdHead(args)
+	case "uncommit", "uc":
+		err = cmdUncommit(args)
 	case "split":
 		err = cmdSplit(args)
 	case "show":

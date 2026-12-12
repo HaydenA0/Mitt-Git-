@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// When mitt dp, mitt cc or mitt overwrite rewrites a branch whose old
+// When mitt dp, cc, uc, split or overwrite rewrites a branch whose old
 // commits are already on the remote, mitt notes it (.git/.mitt/rewritten/<branch>)
 // so mitt update doesn't pull the old commits back in and mitt push points to
 // mitt push -force. A forced push only ever removes commits the branch once

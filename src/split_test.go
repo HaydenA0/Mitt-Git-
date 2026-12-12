@@ -120,3 +120,27 @@ func TestShowLines(t *testing.T) {
 		}
 	}
 }
+
+func TestUncommit(t *testing.T) {
+	splitRepo(t)
+	later := gitT(t, "rev-parse", "HEAD")
+	write(t, "src/b.txt", "mine\n")
+	if err := cmdUncommit(nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := gitT(t, "log", "-1", "--format=%s"); got != "big" {
+		t.Errorf("HEAD should be big, is %s", got)
+	}
+	if left, _ := changedFiles(); strings.Join(left, " ") != "a.txt src/b.txt" {
+		t.Errorf("the commit's changes and mine should be uncommitted, got %v", left)
+	}
+	if staged := gitT(t, "diff", "--cached", "--name-only"); staged != "" {
+		t.Errorf("nothing should be staged for plain git:\n%s", staged)
+	}
+	if data, _ := os.ReadFile("a.txt"); string(data) != "later\n" {
+		t.Error("files must not change")
+	}
+	if gitT(t, "rev-parse", backupRefPrefix+"main") != later {
+		t.Error("the old commit should be backed up")
+	}
+}

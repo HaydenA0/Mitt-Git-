@@ -10,7 +10,7 @@ Everything mitt does, in detail. New here? Start with the [overview](../README.m
 - [Everyday work](#everyday-work): status, commit, diff
 - [Tracking](#tracking)
 - [Branches](#branches)
-- [History](#history): the history view, `log`, `dp`, `cc`, `blame`
+- [History](#history): the history view, `log`, `dp`, `cc`, `uncommit`, `split`, `show`, `blame`
 - [Merging](#merging): the merge panel, partial merges, `-force`
 - [Overwriting a branch](#overwriting-a-branch): `overwrite`, matching GitHub again
 - [Working with GitHub](#working-with-github): connect, push, update, `push -force`
@@ -97,6 +97,7 @@ Already have a git repo? Run `mitt init` inside it. mitt sets itself up and chan
 | `mitt go` · `mitt to <commit/branch>` | Go to a commit or branch directly |
 | `mitt drop` · `mitt dp` | Drop the commits after the one you moved to |
 | `mitt combine` · `mitt cc [n]` | Combine commits next to each other into one |
+| `mitt uncommit` · `mitt uc` | Take back the last commit, leaving its changes in your files |
 | `mitt split <commit> -plan <file>` | Turn one commit into several, as a plan says |
 | `mitt show [commit] [-lines]` | A commit's message and changes; `-lines` lists them with the ranges a split plan uses |
 | `mitt blame <file> [-text]` | Every change to a file, who made it, and who wrote each line |
@@ -283,6 +284,10 @@ mitt cc 3     # combine the last 3
 
 The commits must be next to each other on the current branch: other branches' commits are dimmed, and Enter explains if the marks don't fit. You type a new message (Enter keeps the oldest one's), and the original messages are listed in the new commit's description. Later commits keep their exact content and authors, and your files aren't touched. It keeps a backup and prints the undo command.
 
+### `mitt uncommit` (`uc`): take back the last commit
+
+`mitt uncommit` (or `mitt uc`) undoes the last commit and leaves its changes in your files, uncommitted, as they were just before you committed. Your files aren't touched. Commit again, all at once or in pieces with `mitt c -only`. If you already had uncommitted changes, they're mixed with the commit's, and mitt says so. It keeps a backup and prints the undo command, and if the commit was already pushed, `mitt push -force` replaces it afterwards.
+
 ### `mitt split`: turn one commit into several
 
 For a commit that's too big, even an older one. Write a plan, one line per new commit, `message: what goes in it`, using files, folders and `file:10-20,42` lines like `mitt c -only`, or `*` for everything the pieces before it left:
@@ -388,7 +393,7 @@ mitt update                                   # current branch (or: mitt update 
 
 ### `mitt push -force`
 
-After rewriting history that's already pushed (`mitt dp`, `mitt cc`, `mitt overwrite`), a normal push is refused. `mitt push -force` replaces the old commits on the remote:
+After rewriting history that's already pushed (`mitt dp`, `mitt cc`, `mitt uc`, `mitt split`, `mitt overwrite`), a normal push is refused. `mitt push -force` replaces the old commits on the remote:
 
 ```
 This replaces main on origin: 2 commits there will be replaced by your 1 commit.
