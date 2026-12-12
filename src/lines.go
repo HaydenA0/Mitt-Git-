@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -328,12 +329,42 @@ func (fc fileChange) pick(ranges []lineRange) (string, error) {
 	return strings.Join(out, ""), nil
 }
 
+// widened says where the ranges asked for part of a rewrite: those lines
+// can't be told apart from the rest of it, so pick takes all of it.
+func (fc fileChange) widened(ranges []lineRange) []string {
+	var notes []string
+	for _, h := range fc.hunks {
+		if h.kind() != "rewrite" {
+			continue
+		}
+		at := fc.rangeFor(h)
+		var asked []string
+		for _, r := range ranges {
+			if r.lo <= at.hi && at.lo <= r.hi {
+				asked = append(asked, lineRange{max(r.lo, at.lo), min(r.hi, at.hi)}.String())
+			}
+		}
+		covered := true
+		for n := at.lo; n <= at.hi; n++ {
+			covered = covered && slices.ContainsFunc(ranges, func(r lineRange) bool { return r.has(n) })
+		}
+		if len(asked) > 0 && !covered {
+			notes = append(notes, fmt.Sprintf("%s:%s is part of the change at %s (rewrote %s into %d): took all of it",
+				fc.path, strings.Join(asked, ","), at, plural(h.oldLen, "line"), h.newLen))
+		}
+	}
+	return notes
+}
+
 // stageLines puts fc, with only the picked lines changed, into the index git
 // is using (the scratch one while committing).
 func stageLines(fc fileChange, ranges []lineRange) error {
 	content, err := fc.pick(ranges)
 	if err != nil {
 		return err
+	}
+	for _, note := range fc.widened(ranges) {
+		fmt.Fprintf(os.Stderr, "%s%s%s\n", yellow, note, reset)
 	}
 	sha, err := gitEnv(nil, content, "hash-object", "-w", "--stdin")
 	if err != nil {
@@ -383,11 +414,10 @@ func printLineChanges(pathspecs []string) error {
 
 // describe says what a change does, in one line.
 func (fc fileChange) describe(h hunk) string {
-	oldPart := fc.old[h.oldStart-1 : max(h.oldStart-1, h.oldStart-1+h.oldLen)]
-	if h.oldLen == 0 {
-		oldPart = nil
+	var oldPart, newPart []string // an insertion at the top has oldStart 0
+	if h.oldLen > 0 {
+		oldPart = fc.old[h.oldStart-1 : h.oldStart-1+h.oldLen]
 	}
-	var newPart []string
 	if h.newLen > 0 {
 		newPart = fc.new[h.newStart-1 : h.newStart-1+h.newLen]
 	}

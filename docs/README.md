@@ -151,7 +151,7 @@ The numbers are the file's lines as it is now, the same numbers your editor show
 What a range picks follows the changes:
 
 - **Added lines**: exactly the lines you name.
-- **A rewrite** (old lines replaced by new ones): all of it, as soon as your range touches one of its new lines. Half a rewrite is never what you mean.
+- **A rewrite** (old lines replaced by new ones): all of it, as soon as your range touches one of its new lines. Half a rewrite is never what you mean. If your range only covered part of it, mitt says so: `auth.go:3 is part of the change at 2-4 (rewrote 2 lines into 3): took all of it`.
 - **A deletion** has no line of its own, so it's picked when your range covers the lines on both sides of where it was (line 1 for the top of the file, the last line for the end).
 
 `mitt diff -lines` shows each change with the exact range to use:

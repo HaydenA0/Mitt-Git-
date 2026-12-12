@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -167,5 +168,63 @@ func TestCommitLinesRefusals(t *testing.T) {
 	}
 	if err := cmdCommit([]string{"x", "-only", "a.txt:1"}); err == nil || !strings.Contains(err.Error(), "a.txt has no changes") {
 		t.Errorf("want a.txt has no changes, got %v", err)
+	}
+}
+
+// output runs f and returns what it printed to stdout and stderr.
+func output(t *testing.T, f func() error) (stdout, stderr string) {
+	t.Helper()
+	read := func(file **os.File) func() string {
+		r, w, _ := os.Pipe()
+		old := *file
+		*file = w
+		done := make(chan string)
+		go func() { b, _ := io.ReadAll(r); done <- string(b) }()
+		return func() string { w.Close(); *file = old; return <-done }
+	}
+	out, errs := read(&os.Stdout), read(&os.Stderr)
+	err := f()
+	stdout, stderr = out(), errs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return stdout, stderr
+}
+
+// Changes with no old lines at the top of a file (git's -0,0) used to crash
+// mitt diff -lines.
+func TestListChangesAtTheTop(t *testing.T) {
+	lineRepo(t, "a\nb\n", "new top\na\nb\n")
+	write(t, "src/n.txt", "one\ntwo\n")
+	out, _ := output(t, func() error { return printLineChanges(nil) })
+	for _, want := range []string{"src/f.txt", "1        + new top", "src/n.txt (new file)", "1-2      + 2 lines added: one"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("mitt diff -lines is missing %q:\n%s", want, out)
+		}
+	}
+	if err := cmdCommit([]string{"n", "-only", "src/n.txt:2"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := gitT(t, "show", "HEAD:src/n.txt"); got != "two" {
+		t.Errorf("committed n.txt = %q", got)
+	}
+}
+
+func TestPartOfARewriteSaysSo(t *testing.T) {
+	fc := lineRepo(t, "a\nold 1\nold 2\nz\n", "a\nnew 1\nnew 2\nnew 3\nnew 4\nz\n")
+	if got := fc.widened(ranges(4, 4)); len(got) != 1 || got[0] != "src/f.txt:4 is part of the change at 2-5 (rewrote 2 lines into 4): took all of it" {
+		t.Errorf("widened(4) = %q", got)
+	}
+	for _, rs := range [][]lineRange{ranges(2, 5), ranges(1, 6), ranges(2, 3, 4, 5)} {
+		if got := fc.widened(rs); got != nil {
+			t.Errorf("widened(%v) = %q, want nothing: all of it was asked for", rs, got)
+		}
+	}
+	_, warn := output(t, func() error { return cmdCommit([]string{"x", "-only", "src/f.txt:4"}) })
+	if !strings.Contains(warn, "took all of it") {
+		t.Errorf("the commit should warn, stderr: %q", warn)
+	}
+	if got := gitT(t, "show", "HEAD:src/f.txt"); !strings.Contains(got, "new 1") {
+		t.Errorf("the whole rewrite should be committed:\n%s", got)
 	}
 }
