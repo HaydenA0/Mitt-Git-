@@ -1,8 +1,11 @@
 package main
 
 import (
+	"os"
 	"strings"
 	"unicode/utf8"
+
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 // Text from files and commits is drawn in the full-screen views, and
@@ -12,6 +15,16 @@ import (
 // emoji built from several characters are drawn wider or narrower than mitt
 // counts them, pushing the panel borders out of line. So text is made safe
 // before it's measured.
+
+// runFullScreen runs a full-screen view on tty with line wrapping off: if a
+// line is ever wider than mitt measured, the terminal cuts it at the edge
+// instead of wrapping it onto the next line and scrolling the whole screen.
+func runFullScreen(tty *os.File, m tea.Model, opts ...tea.ProgramOption) (tea.Model, error) {
+	tty.WriteString("\x1b[?7l")
+	defer tty.WriteString("\x1b[?7h")
+	opts = append([]tea.ProgramOption{tea.WithAltScreen(), tea.WithInput(tty), tea.WithOutput(tty)}, opts...)
+	return tea.NewProgram(m, opts...).Run()
+}
 
 // plainSafe makes raw text (a line of a file, a commit message) safe to
 // draw: tabs become spaces, carriage returns go, other control characters

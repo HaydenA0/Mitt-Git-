@@ -44,8 +44,7 @@ func runBlameView(file string, changes []blameChange) error {
 	defer tty.Close()
 	r := lipgloss.NewRenderer(tty)
 	r.SetHasDarkBackground(true)
-	_, err = tea.NewProgram(newBlameModel(file, changes, r), tea.WithAltScreen(), tea.WithMouseCellMotion(),
-		tea.WithInput(tty), tea.WithOutput(tty)).Run()
+	_, err = runFullScreen(tty, newBlameModel(file, changes, r), tea.WithMouseCellMotion())
 	return err
 }
 

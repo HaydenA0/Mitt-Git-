@@ -64,7 +64,7 @@ func runMergePanel(p *mergePlan) (mergeResult, error) {
 	r := lipgloss.NewRenderer(tty)
 	r.SetHasDarkBackground(true)
 	m := newMergeModel(p, r)
-	final, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithInput(tty), tea.WithOutput(tty)).Run()
+	final, err := runFullScreen(tty, m)
 	if err != nil {
 		return mergeResult{}, err
 	}

@@ -91,9 +91,7 @@ func runHistory(pick *commitPick) (historyModel, error) {
 	r.SetHasDarkBackground(true)
 	m := newHistoryModel(rows, r, where)
 	m.pick = pick
-	p := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion(),
-		tea.WithInput(tty), tea.WithOutput(tty))
-	final, err := p.Run()
+	final, err := runFullScreen(tty, m, tea.WithMouseCellMotion())
 	if err != nil {
 		return historyModel{}, err
 	}
