@@ -139,6 +139,18 @@ func commitOnly(msg string, paths []string) error {
 	if left, err := changedFiles(); err == nil && len(left) > 0 {
 		fmt.Printf("%s%s still uncommitted (mitt to see them)%s\n", dim, plural(len(left), "other change"), reset)
 	}
+	// Some lines of a file make a version of it that was never on disk.
+	var partly []string
+	for _, p := range paths {
+		if spec, isLines, _ := parseLineSpec(p); isLines && !slices.Contains(partly, spec.path) &&
+			!gitOK(".", "diff", "--quiet", "HEAD", "--", spec.path) {
+			partly = append(partly, spec.path)
+		}
+	}
+	if len(partly) > 0 {
+		fmt.Printf("%sthis commit has only some lines of %s: that version was never on disk, so it was never built or tested%s\n",
+			yellow, strings.Join(partly, ", "), reset)
+	}
 	return nil
 }
 

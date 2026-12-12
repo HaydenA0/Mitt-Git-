@@ -228,3 +228,16 @@ func TestPartOfARewriteSaysSo(t *testing.T) {
 		t.Errorf("the whole rewrite should be committed:\n%s", got)
 	}
 }
+
+func TestCommitLinesSaysUntested(t *testing.T) {
+	lineRepo(t, exampleOld, exampleNew)
+	out, _ := output(t, func() error { return cmdCommit([]string{"todo", "-only", "src/f.txt:5"}) })
+	if !strings.Contains(out, "only some lines of src/f.txt: that version was never on disk") {
+		t.Errorf("a line commit should say it was never tested:\n%s", out)
+	}
+	// Taking the rest leaves the file as it is on disk: nothing to say.
+	out, _ = output(t, func() error { return cmdCommit([]string{"rest", "-only", "src/f.txt:1-10"}) })
+	if strings.Contains(out, "never on disk") {
+		t.Errorf("the commit matches the file on disk:\n%s", out)
+	}
+}

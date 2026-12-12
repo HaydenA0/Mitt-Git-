@@ -170,7 +170,9 @@ A range that picks nothing is refused with the ranges that would, e.g. `auth.go:
 
 This is meant for scripts and AI agents. A full-screen picker for doing it by hand (`mitt c -p`) is planned.
 
-The split commits hold code you never ran on its own, since your files still have everything: if it matters, check that each part builds.
+The split commits hold code you never ran on its own, since your files still have everything: if it matters, check that each part builds. After a line commit, mitt reminds you when the committed version of a file never existed on disk.
+
+To split a commit that's already made, see [`mitt split`](#mitt-split-turn-one-commit-into-several), which can test each piece for you (`-check`).
 
 ### `mitt diff`
 
