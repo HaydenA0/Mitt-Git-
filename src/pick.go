@@ -17,7 +17,7 @@ import (
 // `mitt track`, `untrack`, `diff`, `sb`, `db`, `push`, `update`, `go`, `merge`, `overwrite` or `blame`, or after `mitt c ... -only`, it opens mitt's fzf picker, and
 // otherwise does whatever Tab did before. Source it after other plugins that
 // bind Tab.
-const zshCompletion = `# mitt: Tab after "mitt track|untrack|diff|sb|db|push|update|go|merge|overwrite|blame " or "mitt c ... -only " opens an fzf picker.
+const zshCompletion = `# mitt: Tab after "mitt track|untrack|diff|sb|db|push|update|go|merge|overwrite|blame|split|show " or "mitt c ... -only " opens an fzf picker.
 _mitt_prev_tab=${$(bindkey '^I')[2]}
 [[ -z $_mitt_prev_tab || $_mitt_prev_tab == _mitt_tab ]] && _mitt_prev_tab=expand-or-complete
 _mitt_tab() {
@@ -27,7 +27,7 @@ _mitt_tab() {
     # "mitt c message -only <Tab>": the changed files, like mitt diff.
     [[ -z $match[2] ]] && LBUFFER+=" "
     cmd=diff
-  elif [[ ${LBUFFER##*[;&|]} =~ '^[[:space:]]*mitt[[:space:]]+(track|untrack|t|ut|diff|switchbranch|sb|deletebranch|db|push|update|head|go|to|merge|overwrite|blame)([[:space:]]|$)' ]]; then
+  elif [[ ${LBUFFER##*[;&|]} =~ '^[[:space:]]*mitt[[:space:]]+(track|untrack|t|ut|diff|switchbranch|sb|deletebranch|db|push|update|head|go|to|merge|overwrite|blame|split|show)([[:space:]]|$)' ]]; then
     # "mitt sb<Tab>" with no space yet: add it, then pick.
     [[ -z $match[2] ]] && LBUFFER+=" "
     cmd=$match[1]
@@ -73,9 +73,11 @@ func cmdPick(args []string) error {
 			args[0] = "db"
 		case "merge":
 			args[0] = "sb" // the same branches you could switch to
+		case "show":
+			args[0] = "split" // a commit
 		}
 	}
-	if len(args) == 0 || !slices.Contains([]string{"track", "untrack", "diff", "sb", "db", "push", "update", "head", "merge", "overwrite", "blame"}, args[0]) {
+	if len(args) == 0 || !slices.Contains([]string{"track", "untrack", "diff", "sb", "db", "push", "update", "head", "merge", "overwrite", "blame", "split"}, args[0]) {
 		return errors.New("usage: mitt __pick track|untrack|diff|sb|db|push|update|head [query]")
 	}
 	if err := requireRepo(); err != nil {
@@ -86,10 +88,14 @@ func cmdPick(args []string) error {
 		query = args[1]
 	}
 
-	if args[0] == "head" {
+	if args[0] == "head" || args[0] == "split" {
 		c, err := pickFromHistory()
 		if err != nil || c == nil {
 			return err
+		}
+		if args[0] == "split" {
+			fmt.Print(c.Short)
+			return nil
 		}
 		cur, _ := gitOutput(".", "branch", "--show-current")
 		if b := tipBranch(c, cur, homeBranch()); b != "" {

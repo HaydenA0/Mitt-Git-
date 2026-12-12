@@ -35,6 +35,13 @@ commands:
   drop, dp                  drop the commits after the one you moved to
   combine, cc [n]           combine commits next to each other into one
                             (no n: mark them in the history view, n: the last n commits)
+  split <commit> -plan <file|->
+                            turn a commit into several, one per plan line:
+                            message: files, folders or file:10-20 (* = the rest);
+                            commits after it are kept as they are
+        -dry                show the commits it would make, change nothing
+  show [commit] [path...]   a commit's message and changes (default: the last one)
+        -lines              list each change with the range a split plan uses
   merge <from> [to <into>]  merge a branch into another (default: into the current one;
                             mitt merge to main merges the current branch into main);
                             conflicts open the merge panel
@@ -99,6 +106,10 @@ func main() {
 		err = cmdUpdate(args)
 	case "tree", "go", "to", "head": // head: the old name
 		err = cmdHead(args)
+	case "split":
+		err = cmdSplit(args)
+	case "show":
+		err = cmdShow(args)
 	case "drop", "dp":
 		err = cmdDeletePostHead(args)
 	case "combine", "cc":

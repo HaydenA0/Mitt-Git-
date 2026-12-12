@@ -43,23 +43,33 @@ func parseLineSpec(arg string) (spec lineSpec, ok bool, err error) {
 		return spec, false, nil
 	}
 	spec = lineSpec{arg: arg, path: arg[:i]}
-	for _, part := range strings.Split(arg[i+1:], ",") {
+	if spec.ranges, ok = parseRanges(arg[i+1:]); !ok {
+		if _, statErr := os.Stat(spec.path); statErr != nil {
+			return spec, false, nil // not lines after all: report the path as missing
+		}
+		return spec, false, fmt.Errorf("can't read the lines in %s: use file:10-20,42 (from-to, or one line, separated by commas)", arg)
+	}
+	return spec, true, nil
+}
+
+// parseRanges reads 10-20,42.
+func parseRanges(s string) ([]lineRange, bool) {
+	var ranges []lineRange
+	for _, part := range strings.Split(s, ",") {
 		lo, hi, isRange := strings.Cut(part, "-")
-		r := lineRange{}
+		var r lineRange
+		var err error
 		r.lo, err = strconv.Atoi(lo)
 		r.hi = r.lo
 		if err == nil && isRange {
 			r.hi, err = strconv.Atoi(hi)
 		}
 		if err != nil || r.lo < 1 || r.hi < r.lo {
-			if _, statErr := os.Stat(spec.path); statErr != nil {
-				return spec, false, nil // not lines after all: report the path as missing
-			}
-			return spec, false, fmt.Errorf("can't read the lines in %s: use file:10-20,42 (from-to, or one line, separated by commas)", arg)
+			return nil, false
 		}
-		spec.ranges = append(spec.ranges, r)
+		ranges = append(ranges, r)
 	}
-	return spec, true, nil
+	return ranges, true
 }
 
 // hunk is one change, as git diff -U0 reports it: oldLen lines from oldStart
@@ -78,13 +88,16 @@ func (h hunk) kind() string {
 	return "rewrite"
 }
 
-// fileChange is what mitt commit would commit for one file.
+// fileChange is one file's changes: what mitt commit would commit
+// (fileChanges), or what a commit changed (commitChanges).
 type fileChange struct {
 	path     string // relative to the repo root
 	status   string // "modified", "new", "deleted", "binary", "removed" (.gitignore)
 	mode     string
+	blob     string   // the new version, for a commit's changes
 	old, new []string // lines, with their line endings
 	hunks    []hunk
+	lister   string // the command that lists the changes, for errors
 }
 
 // fileChanges lists the changes mitt commit would make, file by file, for
@@ -112,17 +125,12 @@ func fileChanges(pathspecs ...string) ([]fileChange, error) {
 	var changes []fileChange
 	fields := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
 	for i := 0; i+1 < len(fields); i += 2 {
-		fc := fileChange{path: fields[i+1], status: "modified"}
-		switch fields[i] {
-		case "A":
-			fc.status = "new"
-		case "D":
-			fc.status = "deleted"
-		case "T":
-			fc.status = "binary" // e.g. a file became a link: only whole
-		}
+		fc := fileChange{path: fields[i+1], status: changeStatus(fields[i]), lister: "mitt diff -lines"}
 		if fc.status == "modified" || fc.status == "new" {
-			if err := fc.load(top); err != nil {
+			if staged, _ := gitOutput(top, "ls-files", "-s", "--", fc.path); staged != "" {
+				fc.mode = strings.Fields(staged)[0]
+			}
+			if err := fc.load(top, "HEAD", ""); err != nil {
 				return nil, err
 			}
 		}
@@ -134,17 +142,66 @@ func fileChanges(pathspecs ...string) ([]fileChange, error) {
 	return changes, nil
 }
 
-// load reads both versions of the file and the changes between them, while
-// the commit index is in use.
-func (fc *fileChange) load(top string) error {
+func changeStatus(letter string) string {
+	switch letter {
+	case "A":
+		return "new"
+	case "D":
+		return "deleted"
+	case "T":
+		return "binary" // e.g. a file became a link: only whole
+	}
+	return "modified"
+}
+
+// commitChanges lists the changes commit made, file by file, against its
+// first parent (the empty tree for a first commit), which it also returns.
+func commitChanges(commit string, pathspecs ...string) (parent string, changes []fileChange, err error) {
+	top, err := gitOutput(".", "rev-parse", "--show-toplevel")
+	if err != nil {
+		return "", nil, err
+	}
+	if parent, err = gitOutput(".", "rev-parse", "--verify", "--quiet", commit+"^1"); err != nil {
+		if parent, err = gitEnv(nil, "", "mktree"); err != nil { // the empty tree
+			return "", nil, err
+		}
+	}
+	short, _ := gitOutput(".", "rev-parse", "--short", commit)
+	args := append([]string{"diff-tree", "-r", "--raw", "--no-renames", "-z", parent, commit, "--"}, pathspecs...)
+	out, err := gitRaw(".", args...)
+	if err != nil {
+		return "", nil, err
+	}
+	// :oldmode newmode oldblob newblob status NUL path NUL
+	fields := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
+	for i := 0; i+1 < len(fields); i += 2 {
+		f := strings.Fields(fields[i])
+		if len(f) != 5 {
+			continue
+		}
+		fc := fileChange{path: fields[i+1], status: changeStatus(f[4]), mode: f[1], blob: f[3],
+			lister: "mitt show -lines " + short}
+		if fc.status == "modified" || fc.status == "new" {
+			if err := fc.load(top, parent, commit); err != nil {
+				return "", nil, err
+			}
+		}
+		changes = append(changes, fc)
+	}
+	return parent, changes, nil
+}
+
+// load reads both versions of the file and the changes between them: from
+// the commit from to the commit to, or to the index git is using if to is "".
+func (fc *fileChange) load(top, from, to string) error {
 	var oldText string
 	if fc.status == "modified" {
 		var err error
-		if oldText, err = gitRaw(top, "cat-file", "blob", "HEAD:"+fc.path); err != nil {
+		if oldText, err = gitRaw(top, "cat-file", "blob", from+":"+fc.path); err != nil {
 			return err
 		}
 	}
-	newText, err := gitRaw(top, "cat-file", "blob", ":"+fc.path)
+	newText, err := gitRaw(top, "cat-file", "blob", to+":"+fc.path)
 	if err != nil {
 		return err
 	}
@@ -153,10 +210,11 @@ func (fc *fileChange) load(top string) error {
 		return nil
 	}
 	fc.old, fc.new = splitKeepEnds(oldText), splitKeepEnds(newText)
-	if staged, _ := gitOutput(top, "ls-files", "-s", "--", fc.path); staged != "" {
-		fc.mode = strings.Fields(staged)[0]
+	args := []string{"diff", "--cached", "-U0", "--no-color", "--no-ext-diff", "--no-renames", from}
+	if to != "" {
+		args = []string{"diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", from, to}
 	}
-	diff, err := gitRaw(top, "diff", "--cached", "-U0", "--no-color", "--no-ext-diff", "--no-renames", "HEAD", "--", fc.path)
+	diff, err := gitRaw(top, append(args, "--", fc.path)...)
 	if err != nil {
 		return err
 	}
@@ -211,6 +269,9 @@ func (fc fileChange) wholeOnly() string {
 	}
 	if len(fc.new) == 0 {
 		return "it's empty now"
+	}
+	if len(fc.hunks) == 0 {
+		return "only its mode changed"
 	}
 	return ""
 }
@@ -315,9 +376,9 @@ func (fc fileChange) pick(ranges []lineRange) (string, error) {
 		for _, h := range fc.hunks {
 			at = append(at, fc.rangeFor(h).String())
 		}
-		return "", fmt.Errorf("%s:%s %s no changes (its changes are at %s; see mitt diff -lines %s)",
+		return "", fmt.Errorf("%s:%s %s no changes (its changes are at %s; see %s %s)",
 			fc.path, strings.Join(unused, ","), map[bool]string{true: "has", false: "have"}[len(unused) == 1],
-			strings.Join(at, ", "), fc.path)
+			strings.Join(at, ", "), fc.lister, fc.path)
 	}
 
 	// A line without an ending can only stay last.
@@ -388,9 +449,15 @@ func printLineChanges(pathspecs []string) error {
 	if err != nil {
 		return err
 	}
+	printLineList(changes)
+	return nil
+}
+
+// printLineList lists every change, file by file, with the range that picks it.
+func printLineList(changes []fileChange) {
 	if len(changes) == 0 {
 		fmt.Println("no changes")
-		return nil
+		return
 	}
 	for i, fc := range changes {
 		if i > 0 {
@@ -401,7 +468,11 @@ func printLineChanges(pathspecs []string) error {
 			label += dim + " (new file)" + reset
 		}
 		if why := fc.wholeOnly(); why != "" {
-			fmt.Printf("%s%s%s  %s%s: only whole (-only %s)%s\n", bold, fc.path, reset, dim, why, fc.path, reset)
+			how := " (-only " + fc.path + ")"
+			if fc.blob != "" { // a commit's change: put it whole in one piece
+				how = ""
+			}
+			fmt.Printf("%s%s%s  %s%s: only whole%s%s\n", bold, fc.path, reset, dim, why, how, reset)
 			continue
 		}
 		fmt.Printf("%s%s%s\n", bold, label, reset)
@@ -409,7 +480,6 @@ func printLineChanges(pathspecs []string) error {
 			fmt.Printf("  %-8s %s\n", fc.rangeFor(h), fc.describe(h))
 		}
 	}
-	return nil
 }
 
 // describe says what a change does, in one line.
@@ -426,17 +496,27 @@ func (fc fileChange) describe(h hunk) string {
 		if h.newLen == 1 {
 			return green + "+ " + reset + snippet(newPart[0], 70)
 		}
-		return green + "+ " + plural(h.newLen, "line") + " added: " + reset + snippet(newPart[0], 50) + dim + " …" + reset
+		return green + "+ " + plural(h.newLen, "line") + " added: " + reset + snippet(firstText(newPart), 50) + dim + " …" + reset
 	case "deleted":
 		if h.oldLen == 1 {
 			return red + "- deleted: " + reset + snippet(oldPart[0], 60)
 		}
-		return red + "- " + plural(h.oldLen, "line") + " deleted: " + reset + snippet(oldPart[0], 50) + dim + " …" + reset
+		return red + "- " + plural(h.oldLen, "line") + " deleted: " + reset + snippet(firstText(oldPart), 50) + dim + " …" + reset
 	}
 	if h.oldLen == 1 && h.newLen == 1 {
 		return yellow + "~ " + reset + snippet(newPart[0], 45) + dim + "  (was: " + snippet(oldPart[0], 30) + ")" + reset
 	}
-	return yellow + "~ rewrote " + plural(h.oldLen, "line") + " into " + strconv.Itoa(h.newLen) + ": " + reset + snippet(newPart[0], 45) + dim + " …" + reset
+	return yellow + "~ rewrote " + plural(h.oldLen, "line") + " into " + strconv.Itoa(h.newLen) + ": " + reset + snippet(firstText(newPart), 45) + dim + " …" + reset
+}
+
+// firstText is the first line that isn't blank (or the first line).
+func firstText(lines []string) string {
+	for _, l := range lines {
+		if strings.TrimSpace(l) != "" {
+			return l
+		}
+	}
+	return lines[0]
 }
 
 // snippet is a line trimmed for a one-line summary.

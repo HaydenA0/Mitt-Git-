@@ -97,6 +97,8 @@ Already have a git repo? Run `mitt init` inside it. mitt sets itself up and chan
 | `mitt go` · `mitt to <commit/branch>` | Go to a commit or branch directly |
 | `mitt drop` · `mitt dp` | Drop the commits after the one you moved to |
 | `mitt combine` · `mitt cc [n]` | Combine commits next to each other into one |
+| `mitt split <commit> -plan <file>` | Turn one commit into several, as a plan says |
+| `mitt show [commit] [-lines]` | A commit's message and changes; `-lines` lists them with the ranges a split plan uses |
 | `mitt blame <file> [-text]` | Every change to a file, who made it, and who wrote each line |
 | `mitt merge <from> [to <into>]` | Merge branches, with a conflict panel when they clash |
 | `mitt overwrite <branch> with <source>` | Make a branch an exact copy of another (or of GitHub's version) |
@@ -280,6 +282,31 @@ mitt cc 3     # combine the last 3
 ```
 
 The commits must be next to each other on the current branch: other branches' commits are dimmed, and Enter explains if the marks don't fit. You type a new message (Enter keeps the oldest one's), and the original messages are listed in the new commit's description. Later commits keep their exact content and authors, and your files aren't touched. It keeps a backup and prints the undo command.
+
+### `mitt split`: turn one commit into several
+
+For a commit that's too big, even an older one. Write a plan, one line per new commit, `message: what goes in it`, using files, folders and `file:10-20,42` lines like `mitt c -only`, or `*` for everything the pieces before it left:
+
+```sh
+mitt show -lines 859978f          # its changes, with the ranges to use
+mitt split 859978f -plan - <<'EOF'
+# blank lines and lines starting with # are skipped
+Add the line-picking engine: src/lines.go
+Wire lines into mitt c -only: src/commit.go src/main.go:17-18
+Add mitt diff -lines and the preview: src/diff.go src/main.go:47-49
+Tests and docs: *
+EOF
+```
+
+- **Line numbers** are the file as it is in that commit (what `mitt show -lines` shows), so they're the same in every line of the plan. Ranges pick changes the same way as [for `mitt c -only`](#mitt-commit).
+- **Nothing is lost**: the pieces together must be exactly the commit. If something isn't in any piece, mitt refuses and names it, e.g. `no piece takes these changes from 859978f: src/f.txt:8-9 docs/README.md`.
+- **All or nothing**: any problem in the plan and nothing changes. Errors name the plan line.
+- **No conflicts**: the commits after it keep their exact content and are rebuilt on top, and your files, including uncommitted work, are never touched.
+- `-dry` lists the commits it would make, with their stats, and changes nothing.
+
+Each piece keeps the original author and date. It keeps a backup and prints the undo command, and if the commit was already pushed, `mitt push -force` replaces it afterwards. Merge commits, and commits with a merge after them, can't be split.
+
+`mitt show [commit] [path...]` without `-lines` shows a commit's message, stat and diff (default: the last commit).
 
 ### `mitt blame`
 

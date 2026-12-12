@@ -112,18 +112,8 @@ func cmdCompressCommits(args []string) error {
 	combined := tip
 
 	// Replay the commits after the combined ones, unchanged, on top of it.
-	for i := newest - 1; i >= 0; i-- {
-		message, err := gitOutput(".", "log", "-1", "--format=%B", history[i])
-		if err != nil {
-			return err
-		}
-		env, err := authorEnv(history[i])
-		if err != nil {
-			return err
-		}
-		if tip, err = commitTree(history[i]+"^{tree}", []string{tip}, message+"\n", env); err != nil {
-			return err
-		}
+	if tip, err = replayCommits(history[:newest], tip); err != nil {
+		return err
 	}
 
 	if err := git(".", "update-ref", backupRefPrefix+branch, old); err != nil {
@@ -137,6 +127,26 @@ func cmdCompressCommits(args []string) error {
 	fmt.Printf("combined %s into %s %q %s(undo: git reset --keep %s)%s\n",
 		plural(count, "commit"), short, strings.SplitN(msg, "\n", 2)[0], dim, old[:7], reset)
 	return nil
+}
+
+// replayCommits rebuilds commits (newest first) on top of tip, oldest
+// first, each with its exact content, message and author. It returns the
+// new tip.
+func replayCommits(commits []string, tip string) (string, error) {
+	for i := len(commits) - 1; i >= 0; i-- {
+		message, err := gitOutput(".", "log", "-1", "--format=%B", commits[i])
+		if err != nil {
+			return "", err
+		}
+		env, err := authorEnv(commits[i])
+		if err != nil {
+			return "", err
+		}
+		if tip, err = commitTree(commits[i]+"^{tree}", []string{tip}, message+"\n", env); err != nil {
+			return "", err
+		}
+	}
+	return tip, nil
 }
 
 // contiguousRange checks that the picked commits sit next to each other in
