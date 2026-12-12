@@ -473,13 +473,13 @@ func (m historyModel) renderRow(i, w int) string {
 		labels += m.branchStyle(c.BranchColors[i]).Bold(true).Render("["+b+"]") + " "
 		plainLabels += "[" + b + "] "
 	}
-	subject := c.Subject
+	subject := plainSafe(c.Subject)
 	if m.pick != nil && !m.onLine(c.Hash) {
 		subject = m.st.dim.Render(subject) // can't be combined: not on the branch's line
 	}
 	age := c.Age
 	if selected {
-		text := " " + plainGraph.String() + " " + plainLabels + c.Subject
+		text := " " + plainGraph.String() + " " + plainLabels + plainSafe(c.Subject)
 		text = ansi.Truncate(text, w-len(age)-2, "…")
 		pad := strings.Repeat(" ", max(0, w-ansi.StringWidth(text)-len(age)-1))
 		return m.st.selected.Render(text + pad + age + " ")

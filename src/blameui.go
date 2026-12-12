@@ -231,9 +231,9 @@ func (m *blameModel) changeLines(c blameChange) []string {
 	if lines, ok := m.diffs[c.Hash]; ok {
 		return lines
 	}
-	lines := []string{m.st.title.Render(c.Subject), m.st.dim.Render(c.Author + " · " + c.Age + " · " + c.Short)}
+	lines := []string{m.st.title.Render(plainSafe(c.Subject)), m.st.dim.Render(plainSafe(c.Author) + " · " + c.Age + " · " + c.Short)}
 	if c.Path != m.file {
-		lines = append(lines, m.st.dim.Render("(the file was called "+c.Path+" then)"))
+		lines = append(lines, m.st.dim.Render("(the file was called "+plainSafe(c.Path)+" then)"))
 	}
 	// -M follows a rename made in this very commit.
 	patch, _ := gitRaw(".", "show", "--color=always", "-M", "--format=", c.Hash, "--", c.Path, m.previousPath(c))
@@ -255,7 +255,7 @@ func (m *blameModel) previousPath(c blameChange) string {
 }
 
 func (m blameModel) View() string {
-	header := m.st.header.Render(" mitt blame "+m.file) + m.st.dim.Render(" · "+m.summary)
+	header := ansi.Truncate(m.st.header.Render(" mitt blame "+plainSafe(m.file))+m.st.dim.Render(" · "+plainSafe(m.summary)), m.width, "…")
 	h := m.paneHeight()
 	var body, footer string
 	if m.lineMode {
@@ -314,10 +314,10 @@ func (m *blameModel) lineRows(w int) []string {
 		l := m.lines[i]
 		author, rest := pad("", 15), pad("", 31)
 		if i == m.lineTop || m.lines[i-1].Hash != l.Hash {
-			author = pad(ansi.Truncate(l.Author, 14, "…"), 15)
-			rest = fmt.Sprintf("%4s  %s", l.Age, pad(ansi.Truncate(l.Subject, 24, "…"), 25))
+			author = pad(ansi.Truncate(plainSafe(l.Author), 14, "…"), 15)
+			rest = pad(ansi.Truncate(fmt.Sprintf("%4s  %s", l.Age, ansi.Truncate(plainSafe(l.Subject), 24, "…")), 30, ""), 31)
 		}
-		code := fmt.Sprintf("%*d  %s", num, i+1, l.Text)
+		code := fmt.Sprintf("%*d  %s", num, i+1, plainSafe(l.Text))
 		if i == m.lineSel {
 			text := ansi.Truncate(" "+author+rest+"│ "+code, w, "…")
 			rows = append(rows, m.st.selected.Render(pad(text, w)))

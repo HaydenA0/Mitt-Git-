@@ -494,10 +494,10 @@ func (m mergeModel) conflictLines(w int) []string {
 		for i := 0; i < max(len(ours), len(theirs), 1); i++ {
 			l, r := "", ""
 			if i < len(ours) {
-				l = "┃ " + ours[i]
+				l = "┃ " + plainSafe(ours[i])
 			}
 			if i < len(theirs) {
-				r = "┃ " + theirs[i]
+				r = "┃ " + plainSafe(theirs[i])
 			}
 			l = pad(ansi.Truncate(l, col, "…"), col)
 			r = ansi.Truncate(r, col, "…")
@@ -572,17 +572,6 @@ func splitLines(s string) []string {
 
 func pad(s string, w int) string {
 	return s + strings.Repeat(" ", max(0, w-ansi.StringWidth(s)))
-}
-
-// screenSafe expands tabs and drops carriage returns (Windows line endings).
-// A tab is one character but several columns on screen, so a line holding
-// one was measured too short: it spilled past its panel, and the terminal,
-// which only redraws what changed, left old text where the tab jumped over.
-func screenSafe(s string) string {
-	if !strings.ContainsAny(s, "\t\r") {
-		return s
-	}
-	return strings.ReplaceAll(strings.ReplaceAll(s, "\r", ""), "\t", "    ")
 }
 
 // box draws lines inside a rounded border w wide and h tall, with a title.

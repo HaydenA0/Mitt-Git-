@@ -194,3 +194,22 @@ func TestBlameTabsStayInTheirPanel(t *testing.T) {
 		}
 	}
 }
+
+func TestScreenSafe(t *testing.T) {
+	for in, want := range map[string]string{
+		"plain":                                "plain",
+		"a\tb\r":                               "a    b",
+		"ff\fx\x00\x7f":                        "ff^Lx^@^?",
+		"\x1b[31mred\x1b[0m \x1b[2Jgone":       "\x1b[31mred\x1b[0m gone",
+		"title \x1b]0;pwned\x07 ok \x1b(B end": "title  ok  end",
+		"⚠️ 👨‍👩‍👧 👍🏽 🇫🇷 中": "⚠ 👨👩👧 👍 FR 中",
+		"cut \x1b[3": "cut ",
+	} {
+		if got := screenSafe(in); got != want {
+			t.Errorf("screenSafe(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := plainSafe("esc \x1b[2J"); got != "esc ^[[2J" {
+		t.Errorf("plainSafe shows a file's escape codes, got %q", got)
+	}
+}
