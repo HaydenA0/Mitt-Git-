@@ -144,3 +144,47 @@ func TestUncommit(t *testing.T) {
 		t.Error("the old commit should be backed up")
 	}
 }
+
+func TestSplitCheck(t *testing.T) {
+	big := splitRepo(t)
+	head := gitT(t, "rev-parse", "HEAD")
+	p := planFile(t, "Add the TODO: src/f.txt:5\nLogin: src/f.txt:2 src/new.txt\nThe rest: *\n")
+
+	// The first piece has no new.txt yet: refused, nothing changes.
+	out, _ := output(t, func() error {
+		err := cmdSplit([]string{big, "-plan", p, "-check", "test -f src/new.txt"})
+		if err == nil || !strings.Contains(err.Error(), "plan line 1: this piece fails test -f src/new.txt") {
+			t.Errorf("want plan line 1 to fail the check, got %v", err)
+		}
+		return nil
+	})
+	if !strings.Contains(out, "checking piece 1 of 2: Add the TODO… failed") {
+		t.Errorf("output:\n%s", out)
+	}
+	if gitT(t, "rev-parse", "HEAD") != head {
+		t.Fatal("a failed check must not split anything")
+	}
+
+	out, _ = output(t, func() error { return cmdSplit([]string{big, "-plan", p, "-check", "grep -q TODO src/f.txt"}) })
+	for _, want := range []string{"piece 1 of 2: Add the TODO… ok", "piece 2 of 2: Login… ok", "split " + big[:7] + " into 3 commits"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output is missing %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "never built or tested") {
+		t.Error("with -check, there's nothing to warn about")
+	}
+	if gitT(t, "log", "-1", "--format=%s", "HEAD~3") != "Add the TODO" {
+		t.Error("the split should have happened")
+	}
+}
+
+func TestSplitSaysPiecesAreUntested(t *testing.T) {
+	big := splitRepo(t)
+	out, _ := output(t, func() error {
+		return cmdSplit([]string{big, "-plan", planFile(t, "A: src/f.txt\nB: *\n"), "-dry"})
+	})
+	if !strings.Contains(out, `never built or tested on their own: add -check "<your test command>"`) {
+		t.Errorf("without -check, the split should say so:\n%s", out)
+	}
+}

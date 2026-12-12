@@ -308,6 +308,7 @@ EOF
 - **All or nothing**: any problem in the plan and nothing changes. Errors name the plan line.
 - **No conflicts**: the commits after it keep their exact content and are rebuilt on top, and your files, including uncommitted work, are never touched.
 - `-dry` lists the commits it would make, with their stats, and changes nothing.
+- **`-check "command"`** tests each piece before splitting: mitt puts the piece's files in a temporary folder and runs the command there, from the folder you're in (e.g. `-check "go test ./..."`). If a piece fails, nothing is split: mitt names the plan line and shows the end of the output (all of it is in `.git/.mitt/check.log`). The last piece is the commit itself, so it isn't run again. Only committed files are there, so a command that needs something untracked (installed packages, a `.env`) has to set it up itself. Without `-check`, mitt reminds you the pieces were never built or tested on their own: each one is a version of the code that never existed on disk.
 
 Each piece keeps the original author and date. It keeps a backup and prints the undo command, and if the commit was already pushed, `mitt push -force` replaces it afterwards. Merge commits, and commits with a merge after them, can't be split.
 

@@ -41,6 +41,7 @@ commands:
                             message: files, folders or file:10-20 (* = the rest);
                             commits after it are kept as they are
         -dry                show the commits it would make, change nothing
+        -check "command"    run a test command on each piece first, refuse if one fails
   show [commit] [path...]   a commit's message and changes (default: the last one)
         -lines              list each change with the range a split plan uses
   merge <from> [to <into>]  merge a branch into another (default: into the current one;

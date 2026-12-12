@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -92,17 +94,18 @@ func parsePlan(text string) ([]piece, error) {
 	return pieces, nil
 }
 
-// cmdSplit implements `mitt split <commit> -plan <file or -> [-dry]`: turn
+// cmdSplit implements `mitt split <commit> -plan <file or -> [-dry]
+// [-check "command"]`: turn
 // one commit into several, as the plan says. The last piece ends with
 // exactly the commit's files, so the commits after it keep their exact
 // content and are rebuilt on top unchanged (git commit-tree, like mitt cc):
 // no conflicts, and the working tree is never touched. Each piece keeps the
-// commit's author and date. All or nothing: any problem in the plan and
-// nothing changes.
+// commit's author and date. All or nothing: any problem in the plan, or a
+// piece failing -check, and nothing changes.
 func cmdSplit(args []string) error {
-	const usage = "usage: mitt split <commit> -plan <file, or - to read it from stdin> [-dry]\n" +
+	const usage = "usage: mitt split <commit> -plan <file, or - to read it from stdin> [-dry] [-check \"test command\"]\n" +
 		"(mitt show -lines <commit> lists its changes with the ranges to use)"
-	var commit, planFile string
+	var commit, planFile, check string
 	dry := false
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; a {
@@ -111,6 +114,11 @@ func cmdSplit(args []string) error {
 				return errors.New(usage)
 			}
 			planFile, i = args[i+1], i+1
+		case "-check", "--check":
+			if i+1 == len(args) || strings.TrimSpace(args[i+1]) == "" {
+				return errors.New(`name the command to run on each piece: -check "go test ./..."`)
+			}
+			check, i = args[i+1], i+1
 		case "-dry", "--dry":
 			dry = true
 		default:
@@ -179,6 +187,11 @@ func cmdSplit(args []string) error {
 	if err != nil {
 		return err
 	}
+	if check != "" {
+		if err := checkPieces(trees, pieces, check); err != nil {
+			return err
+		}
+	}
 
 	// The pieces, then the later commits unchanged on top.
 	var parents []string
@@ -213,6 +226,7 @@ func cmdSplit(args []string) error {
 	if dry {
 		fmt.Printf("%s would become %s (-dry: nothing changed):\n", short, plural(len(trees), "commit"))
 		fmt.Println(strings.Join(made, "\n"))
+		untestedNote(check)
 		return nil
 	}
 	warnIfPushed(branch, target)
@@ -227,7 +241,78 @@ func cmdSplit(args []string) error {
 	fmt.Printf("split %s into %s:\n", short, plural(len(trees), "commit"))
 	fmt.Println(strings.Join(made, "\n"))
 	fmt.Printf("%s(undo: git reset --keep %s)%s\n", dim, old[:7], reset)
+	untestedNote(check)
 	return nil
+}
+
+// untestedNote says that, without -check, nothing ran the pieces: each one
+// is a version of the code that never existed on disk.
+func untestedNote(check string) {
+	if check == "" {
+		fmt.Printf("%sthese pieces were never built or tested on their own: add -check \"<your test command>\" to run it on each one first%s\n", yellow, reset)
+	}
+}
+
+// checkPieces runs command on a copy of each piece but the last (which is
+// the commit itself), in the folder you're in, and fails on the first piece
+// it fails on.
+func checkPieces(trees []string, pieces []piece, command string) error {
+	cwd, err := repoCwd()
+	if err != nil {
+		return err
+	}
+	for i, tree := range trees[:len(trees)-1] {
+		fmt.Printf("checking piece %d of %d: %s… ", i+1, len(trees)-1, pieces[i].msg)
+		out, err := runOnTree(tree, cwd, command)
+		if err == nil {
+			fmt.Printf("%sok%s\n", green, reset)
+			continue
+		}
+		fmt.Printf("%sfailed%s\n", red, reset)
+		lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
+		if len(lines) > 20 {
+			log := filepath.Join(".git", ".mitt", "check.log")
+			if gitDir, err := gitOutput(".", "rev-parse", "--absolute-git-dir"); err == nil &&
+				os.WriteFile(filepath.Join(gitDir, ".mitt", "check.log"), []byte(out), 0o644) == nil {
+				fmt.Printf("%s… the last 20 lines (all of it: %s)%s\n", dim, log, reset)
+			}
+			lines = lines[len(lines)-20:]
+		}
+		fmt.Println(strings.Join(lines, "\n"))
+		return fmt.Errorf("plan line %d: this piece fails %s (%v), so nothing was split: move what it needs into it, or what needs more into a later piece",
+			pieces[i].line, command, err)
+	}
+	fmt.Printf("%sthe last piece is the commit itself, so it's not checked again%s\n", dim, reset)
+	return nil
+}
+
+// runOnTree puts tree's files in a temporary folder and runs command there,
+// in the subfolder cwd, returning what it printed.
+func runOnTree(tree, cwd, command string) (string, error) {
+	dir, err := os.MkdirTemp("", "mitt-check-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(dir)
+	index := filepath.Join(dir, ".index")
+	env := []string{"GIT_INDEX_FILE=" + index}
+	if _, err := gitEnv(env, "", "read-tree", tree); err != nil {
+		return "", err
+	}
+	files := filepath.Join(dir, "files")
+	if _, err := gitEnv(env, "", "checkout-index", "-a", "-f", "--prefix="+files+string(filepath.Separator)); err != nil {
+		return "", err
+	}
+	c := exec.Command("sh", "-c", command)
+	if runtime.GOOS == "windows" {
+		c = exec.Command("cmd", "/C", command)
+	}
+	c.Dir = filepath.Join(files, filepath.FromSlash(cwd))
+	if err := os.MkdirAll(c.Dir, 0o755); err != nil {
+		return "", err
+	}
+	out, err := c.CombinedOutput()
+	return string(out), err
 }
 
 // fromHere reminds that plan paths start from the folder you're in, when
