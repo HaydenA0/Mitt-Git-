@@ -80,7 +80,13 @@ func (m *blameModel) leftWidth() int {
 func (m blameModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
+		// Keep the selection and the change panel on screen at the new size.
 		m.width, m.height = msg.Width, msg.Height
+		diffTop := m.diffTop
+		m.moveChange(0)
+		m.diffTop = diffTop
+		m.scrollDiff(0)
+		m.moveLine(0)
 	case tea.MouseMsg:
 		if msg.Action != tea.MouseActionPress {
 			break

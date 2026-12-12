@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -192,6 +193,64 @@ func TestBlameTabsStayInTheirPanel(t *testing.T) {
 		if strings.ContainsAny(line, "\t\r") || ansi.StringWidth(line) > 90 {
 			t.Errorf("history view line %d spills or has a tab: %q", i, ansi.Strip(line))
 		}
+	}
+}
+
+// Every frame must fill the screen exactly, with nothing wider than it and
+// nothing that moves the cursor: one bad line makes the terminal scroll the
+// whole view (the top rows vanish and the rest repeats until a redraw).
+func TestBlameScreenStaysWhole(t *testing.T) {
+	blameRepo(t)
+	nasty := "esc \x1b[2J clear\nff\fx vt\vy bs\bz nul\x00 del\x7f c1\u0085\n" +
+		"warn ⚠️ family 👨‍👩‍👧 thumbs 👍🏽 flag 🇫🇷 check ✔︎ bom\ufeff rtl‮evil‬ cjk 中文字\n"
+	for i := range 6 {
+		write(t, "nasty.txt", strings.Repeat(nasty, i+1))
+		gitT(t, "add", "-A")
+		gitT(t, "commit", "-qm", fmt.Sprintf("change %d ⚠️ \x1b[31mred\x1b[0m\ttab", i))
+	}
+	changes, err := fileHistory("nasty.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newBlameModel("nasty.txt", changes, lipgloss.NewRenderer(io.Discard))
+	size := func(w, h int) {
+		next, _ := m.Update(tea.WindowSizeMsg{Width: w, Height: h})
+		m = next.(blameModel)
+	}
+	check := func(when string) {
+		t.Helper()
+		lines := strings.Split(m.View(), "\n")
+		if len(lines) != m.height {
+			t.Errorf("%s: %d lines on a %d-line screen", when, len(lines), m.height)
+		}
+		for i, line := range lines {
+			if w := ansi.StringWidth(line); w > m.width {
+				t.Errorf("%s: line %d is %d wide, the screen is %d: %q", when, i, w, m.width, line)
+			}
+			for _, r := range line {
+				if r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) || r == 0x200d || r == 0xfe0f || r == 0x202e || r == 0xfeff {
+					t.Errorf("%s: line %d has %U: %q", when, i, r, line)
+				}
+			}
+		}
+	}
+	size(90, 20)
+	for _, k := range []string{"", "j", "j", "j", "G", "k", "k", "g", "l", "j", "j", "j", " ", "h", "L", "j", "G", "k", "L"} {
+		if k != "" {
+			next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)})
+			m = next.(blameModel)
+		}
+		check("90x20 after " + k)
+	}
+	size(40, 8)
+	check("shrunk to 40x8")
+	if m.sel < m.listTop || m.sel >= m.listTop+m.paneHeight() {
+		t.Errorf("after shrinking, the selected change (%d) is off screen (rows %d-%d)", m.sel, m.listTop, m.listTop+m.paneHeight()-1)
+	}
+	for _, k := range []string{"G", "k", "L", "G"} {
+		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)})
+		m = next.(blameModel)
+		check("40x8 after " + k)
 	}
 }
 
