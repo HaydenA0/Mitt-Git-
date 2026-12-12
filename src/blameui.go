@@ -292,15 +292,24 @@ func (m blameModel) View() string {
 }
 
 // changeRow shows a change: its message, and who made it when on the right.
+// When the panel is narrow, the message keeps at least half of it: the
+// author goes first, then the age gets short (3h).
 func (m blameModel) changeRow(i, w int) string {
 	c := m.changes[i]
-	right := c.Author + " · " + c.Age
-	text := ansi.Truncate(" "+c.Subject, max(1, w-ansi.StringWidth(right)-2), "…")
+	author, sep, age := plainSafe(c.Author), " · ", c.Age
+	if ansi.StringWidth(author+sep+age) > w/2 {
+		author, sep = "", ""
+	}
+	if ansi.StringWidth(age) > w/2 && c.ShortAge != "" {
+		age = c.ShortAge
+	}
+	right := author + sep + age
+	text := ansi.Truncate(" "+plainSafe(c.Subject), max(1, w-ansi.StringWidth(right)-2), "…")
 	gap := strings.Repeat(" ", max(1, w-ansi.StringWidth(text)-ansi.StringWidth(right)-1))
 	if i == m.sel {
 		return m.st.selected.Render(text + gap + right + " ")
 	}
-	return text + gap + m.authorStyle(c.Author).Render(c.Author) + m.st.dim.Render(" · "+c.Age)
+	return text + gap + m.authorStyle(c.Author).Render(author) + m.st.dim.Render(sep+age)
 }
 
 // lineRows draws the file line by line. Who wrote a line is shown on the

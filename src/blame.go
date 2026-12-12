@@ -16,6 +16,7 @@ import (
 // that commit (it may have been renamed since).
 type blameChange struct {
 	Hash, Short, Subject, Author, Age, Path string
+	ShortAge                                string // 3h, for narrow screens
 }
 
 // blameLine is one line of the file as it is now, with the commit that last
@@ -104,7 +105,7 @@ func rootPath(p string) (string, error) {
 // it through renames.
 func fileHistory(file string) ([]blameChange, error) {
 	out, err := gitRaw(".", "log", "--follow", "--name-only",
-		"--format=%x1e%H%x1f%h%x1f%s%x1f%an%x1f%ar", "--", file)
+		"--format=%x1e%H%x1f%h%x1f%s%x1f%an%x1f%ar%x1f%at", "--", file)
 	if err != nil {
 		return nil, err
 	}
@@ -112,10 +113,13 @@ func fileHistory(file string) ([]blameChange, error) {
 	for _, rec := range strings.Split(out, "\x1e") {
 		head, names, _ := strings.Cut(rec, "\n")
 		f := strings.Split(head, "\x1f")
-		if len(f) != 5 {
+		if len(f) != 6 {
 			continue
 		}
 		c := blameChange{Hash: f[0], Short: f[1], Subject: f[2], Author: f[3], Age: f[4], Path: file}
+		if t, err := strconv.ParseInt(f[5], 10, 64); err == nil {
+			c.ShortAge = shortAge(time.Since(time.Unix(t, 0)))
+		}
 		if n := strings.Fields(names); len(n) > 0 {
 			c.Path = n[0]
 		}
