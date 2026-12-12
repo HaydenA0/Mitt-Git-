@@ -230,6 +230,15 @@ func cmdSplit(args []string) error {
 	return nil
 }
 
+// fromHere reminds that plan paths start from the folder you're in, when
+// that's not the top of the repo.
+func fromHere() string {
+	if cwd, _ := repoCwd(); cwd != "" && cwd != "." {
+		return "; paths start from the folder you're in, " + cwd + "/"
+	}
+	return ""
+}
+
 // buildPieces builds each piece's tree on a scratch index, starting from the
 // commit's parent, and checks that the last one is exactly the commit.
 func buildPieces(target, parent string, changes []fileChange, pieces []piece) ([]string, error) {
@@ -294,7 +303,7 @@ func buildPieces(target, parent string, changes []fileChange, pieces []piece) ([
 					}
 					at := slices.IndexFunc(changes, func(fc fileChange) bool { return fc.path == path })
 					if at < 0 {
-						return fail("%s has no changes in %s", spec[:i], short)
+						return fail("%s has no changes in %s%s", spec[:i], short, fromHere())
 					}
 					fc := changes[at]
 					if why := fc.wholeOnly(); why != "" {
@@ -349,7 +358,7 @@ func buildPieces(target, parent string, changes []fileChange, pieces []piece) ([
 			}
 			switch {
 			case !matched:
-				return fail("%s has no changes in %s (see mitt show -lines %s)", spec, short, short)
+				return fail("%s has no changes in %s (see mitt show -lines %s)%s", spec, short, short, fromHere())
 			case !left:
 				return fail("%s: earlier pieces already took all of it", spec)
 			}
