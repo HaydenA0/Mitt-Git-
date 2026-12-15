@@ -88,6 +88,7 @@ Already have a git repo? Run `mitt init` inside it. mitt sets itself up and chan
 | `mitt c msg -only <path...>` | Commit only the changes in some files or folders, or some lines (`file:10-20,42`) |
 | `mitt diff [path...]` | Exactly what `mitt commit` would commit (`--stat` and other git diff options work) |
 | `mitt track` · `mitt t [path...]` | Start tracking paths; with no path, show what's tracked |
+| `mitt track -new` | Track everything new that nothing tracks yet, after showing it |
 | `mitt untrack` · `mitt ut <path...>` | Stop tracking paths (files stay on disk) |
 | `mitt newbranch` · `mitt nb <name>` | New branch from here, and switch to it |
 | `mitt switchbranch` · `mitt sb <branch> [-carry]` | Switch branch |
@@ -194,6 +195,18 @@ mitt only commits what it tracks.
 - A cloned or adopted repo starts **tracking everything** git already tracks. Narrow it with `mitt untrack`.
 - `mitt untrack <path>` takes the path out of the repo on the next commit. The files stay on disk. Untracking everything (`mitt ut .`) asks first.
 - The latest command wins, so `mitt t src` then `mitt ut src/tmp` tracks `src` except `src/tmp`.
+- New files inside a tracked folder are tracked already. For new things elsewhere, `mitt track -new` lists them all and asks before tracking them:
+
+```
+This starts tracking:
+  TODO.md
+  notes/  (3 files)
+  .env  .env looks like a secret
+To stop one being offered: mitt untrack it, or put it in .gitignore.
+Track them? [y/N]
+```
+
+  Each folder is listed once with how many files it holds, so a surprise `node_modules/ (41203 files)` stands out, and names that usually hold keys or passwords (`.env`, `*.pem`, `id_rsa`, ...) are flagged. It never offers what `.gitignore` (or your personal git ignore file) keeps out, or what you `mitt untrack`ed. Nothing is committed: it only starts tracking.
 
 Your track list is personal. It's stored in `.git/info/exclude` (git's local, never-committed ignore file), so it doesn't affect anyone else.
 

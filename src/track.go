@@ -29,10 +29,17 @@ const (
 // ancestor entry are untracked.
 type trackState map[string]bool
 
-// cmdTrack implements `mitt track [path...]`; with no paths it lists tracking.
+// cmdTrack implements `mitt track [path...]`; with no paths it lists
+// tracking, and `mitt track -new` tracks everything new (see trackNew).
 func cmdTrack(args []string) error {
 	if err := requireRepo(); err != nil {
 		return err
+	}
+	if slices.Contains(args, "-new") || slices.Contains(args, "--new") {
+		if len(args) != 1 {
+			return errors.New("mitt track -new takes no paths: it offers everything new")
+		}
+		return trackNew()
 	}
 	if len(args) == 0 {
 		st, err := loadTrack()
@@ -69,6 +76,11 @@ func changeTracking(args []string, track bool) error {
 		fmt.Println("cancelled")
 		return nil
 	}
+	return applyTracking(top, paths, track)
+}
+
+// applyTracking starts or stops tracking paths (relative to the repo root).
+func applyTracking(top string, paths []string, track bool) error {
 	st, err := loadTrack()
 	if err != nil {
 		return err
@@ -182,6 +194,20 @@ func (st trackState) tracked(p string) bool {
 		return v
 	}
 	return st.inherited(p)
+}
+
+// untrackedOnPurpose reports whether p is untracked because of a mitt
+// untrack (its nearest entry says so), not just because nothing tracks it.
+func (st trackState) untrackedOnPurpose(p string) bool {
+	for {
+		if v, ok := st[p]; ok {
+			return !v
+		}
+		if p == "." {
+			return false
+		}
+		p = path.Dir(p)
+	}
 }
 
 // inherited reports the state p gets from its nearest ancestor entry.
