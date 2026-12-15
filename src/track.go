@@ -162,14 +162,16 @@ func repoPaths(top string, args []string) ([]string, error) {
 }
 
 // set makes p and everything under it tracked (or untracked), dropping any
-// entries below p and skipping the entry if p already inherits that state.
+// entries below p. Tracking skips the entry if p already inherits it;
+// untracking always keeps it, as the record that you chose to leave p out
+// (mitt track -new never offers it).
 func (st trackState) set(p string, track bool) {
 	for e := range st {
 		if p == "." || e == p || strings.HasPrefix(e, p+"/") {
 			delete(st, e)
 		}
 	}
-	if st.inherited(p) != track {
+	if st.inherited(p) != track || !track && p != "." {
 		st[p] = track
 	}
 }
@@ -255,9 +257,10 @@ func (st trackState) describe() string {
 		tracked = append(tracked, "everything")
 	}
 	for _, e := range st.sortedEntries() {
-		if st[e] {
+		switch {
+		case st[e]:
 			tracked = append(tracked, e)
-		} else {
+		case st.inherited(e): // left out of something tracked
 			except = append(except, e)
 		}
 	}
