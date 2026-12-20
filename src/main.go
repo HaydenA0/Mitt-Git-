@@ -85,7 +85,11 @@ func main() {
 	var err error
 	switch cmd {
 	case "":
-		err = cmdStatus()
+		if !gitOK(".", "rev-parse", "--git-dir") {
+			err = cmdOutsideRepo()
+		} else {
+			err = cmdStatus()
+		}
 	case "clone":
 		err = cmdClone(args)
 	case "init":

@@ -239,6 +239,17 @@ func homePath(p string) string {
 	return p
 }
 
+// cmdOutsideRepo is `mitt` run outside a repo: the repos it knows.
+func cmdOutsideRepo() error {
+	if len(loadRepos()) == 0 {
+		return requireRepo()
+	}
+	fmt.Println("Not in a repo. Your repos, most recently used first:")
+	printRepos(false, 20)
+	fmt.Printf("%smitt repos -paths shows where they are%s\n", dim, reset)
+	return nil
+}
+
 // cmdRepos implements `mitt repos [-paths] [-pick] [-forget <repo>]`.
 func cmdRepos(args []string) error {
 	paths := false
