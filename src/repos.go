@@ -257,6 +257,8 @@ func cmdRepos(args []string) error {
 		switch args[i] {
 		case "-paths", "--paths":
 			paths = true
+		case "-pick", "--pick":
+			return pickRepo()
 		case "-forget", "--forget":
 			if i+1 >= len(args) {
 				return errors.New("usage: mitt repos -forget <name or path>")
@@ -346,6 +348,34 @@ func visibleWidth(s string) int {
 
 func padRight(s string, w int) string {
 	return s + strings.Repeat(" ", max(0, w-visibleWidth(s)))
+}
+
+// pickRepo lets you pick a repo with fzf and prints its path, for
+// cd "$(mitt repos -pick)" (mittcd in mitt completion zsh).
+func pickRepo() error {
+	repos := liveRepos()
+	if len(repos) == 0 {
+		return errors.New("mitt doesn't know any repos yet: it remembers each one you use it in")
+	}
+	var where []string
+	for _, r := range repos {
+		where = append(where, r.path)
+	}
+	labels := repoLabels(where)
+	var cands []string
+	for i, r := range repos {
+		cands = append(cands, plainSafe(labels[i])+"\t"+homePath(r.path))
+	}
+	picked, err := fzf(cands, "repo", "", false, "--delimiter=\t", "--with-nth=1", "--tiebreak=index")
+	if err != nil || len(picked) == 0 {
+		return err
+	}
+	for i, c := range cands {
+		if c == picked[0] {
+			fmt.Println(repos[i].path)
+		}
+	}
+	return nil
 }
 
 // forgetRepo takes a repo off the list, by its name or path.

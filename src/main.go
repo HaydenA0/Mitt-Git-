@@ -12,6 +12,7 @@ commands:
   clone <repo.link> [dir]   clone a repository
   repos [-paths]            the repos you've used mitt in, and what needs attention
                             (mitt outside a repo shows them too; -paths: where they are)
+        -pick               pick one with fzf and print its path (mittcd in zsh)
         -forget <repo>      take a repo off the list
   init                      create a repo with a main branch and an initial commit
                             (in an existing git repo: set mitt up, history untouched)

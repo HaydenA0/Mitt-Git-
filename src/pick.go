@@ -43,6 +43,8 @@ _mitt_tab() {
 }
 zle -N _mitt_tab
 bindkey '^I' _mitt_tab
+# mittcd: pick one of your repos and go there.
+mittcd() { local d; d=$(mitt repos -pick </dev/tty) && [[ -n $d ]] && cd "$d"; }
 `
 
 // cmdCompletion implements `mitt completion zsh`.

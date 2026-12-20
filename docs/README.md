@@ -60,7 +60,7 @@ In a checkout with Go installed, `install.sh` builds mitt and links it into `~/.
 command -v mitt >/dev/null && source <(mitt completion zsh)
 ```
 
-Then Tab after a command opens a picker: files for `track`, `untrack`, `diff` and `blame`; branches for `sb`, `db`, `push`, `update`, `merge` and `overwrite`; the history view for `go`; changed files after `mitt c ... -only`. Everywhere else, Tab does what it did before.
+Then Tab after a command opens a picker: files for `track`, `untrack`, `diff` and `blame`; branches for `sb`, `db`, `push`, `update`, `merge` and `overwrite`; the history view for `go`; changed files after `mitt c ... -only`. Everywhere else, Tab does what it did before. It also adds `mittcd`, which picks one of [your repos](#mitt-repos-all-your-repos) and takes you there.
 
 ## Quick start
 
@@ -137,6 +137,7 @@ Not in a repo. Your repos, most recently used first:
 
 - `mitt repos -paths` adds where each one is. Two repos with the same name get just enough of their folder to tell them apart.
 - **Not pushed** and **behind** compare with what mitt last saw of the remote: it never goes online for this (`mitt update` refreshes it).
+- `mitt repos -pick` picks one with fzf and prints its path. The zsh setup adds `mittcd`, which uses it to take you there.
 - A repo you delete drops off the list, and one you move shows up at its new place the next time you use mitt there. `mitt repos -forget <name or path>` takes one off by hand.
 
 The list is kept in `~/.local/state/mitt/repos` (or `$XDG_STATE_HOME/mitt/repos`): only paths and dates, nothing from inside the repos.
