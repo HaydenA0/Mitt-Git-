@@ -83,6 +83,7 @@ Already have a git repo? Run `mitt init` inside it. mitt sets itself up and chan
 | Command | What it does |
 |---|---|
 | `mitt` | Status: branch, all branches (↑ ahead / ↓ behind), recent commits, what the next commit includes |
+| `mitt repos [-paths]` | The repos you've used mitt in and what needs attention (also `mitt` outside a repo) |
 | `mitt init` · `mitt clone <link>` · `mitt leave` (or `mitt uninstall`) | Start a repo, adopt an existing one, clone one, or remove mitt cleanly |
 | `mitt commit "msg"` · `mitt c msg` | Commit everything tracked in one step (quotes optional) |
 | `mitt c msg -only <path...>` | Commit only the changes in some files or folders, or some lines (`file:10-20,42`) |
@@ -121,6 +122,24 @@ Run `mitt` with nothing after it. It shows:
 - every branch, how far it is ahead (↑) or behind (↓) its copy on the remote, and notes such as `(unfinished work set aside)`;
 - the last 5 commits;
 - every change the next `mitt commit` will include, the same way `mitt diff` and the commit see it. Moves show as `renamed old → new`, and a new folder with more than 10 files shows as one line, e.g. `new  node_modules/ (2341 files)`.
+
+### `mitt repos`: all your repos
+
+mitt remembers each repo you use it in. Run `mitt` outside a repo (or `mitt repos` anywhere) to see them, most recently used first, each with its branch and anything left to do:
+
+```
+Not in a repo. Your repos, most recently used first:
+  simpleget             main  3 uncommitted changes · 2 not pushed
+  firefoxCustomization  main  clean
+  api (work)            dev   1 behind
+  api (home)            main  clean
+```
+
+- `mitt repos -paths` adds where each one is. Two repos with the same name get just enough of their folder to tell them apart.
+- **Not pushed** and **behind** compare with what mitt last saw of the remote: it never goes online for this (`mitt update` refreshes it).
+- A repo you delete drops off the list, and one you move shows up at its new place the next time you use mitt there. `mitt repos -forget <name or path>` takes one off by hand.
+
+The list is kept in `~/.local/state/mitt/repos` (or `$XDG_STATE_HOME/mitt/repos`): only paths and dates, nothing from inside the repos.
 
 ### `mitt commit`
 

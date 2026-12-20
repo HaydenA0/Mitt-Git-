@@ -20,7 +20,11 @@ func cmdClone(args []string) error {
 	if err := git(".", "clone", url, dir); err != nil {
 		return err
 	}
-	return ensureMittDir(dir)
+	if err := ensureMittDir(dir); err != nil {
+		return err
+	}
+	rememberRepo(dir)
+	return nil
 }
 
 // repoDirName mirrors git's default directory name for a clone URL,

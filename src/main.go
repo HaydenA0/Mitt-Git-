@@ -10,6 +10,9 @@ const usage = `usage: mitt <command> [args]
 commands:
   (no command)              show branch, branches, recent commits and changes
   clone <repo.link> [dir]   clone a repository
+  repos [-paths]            the repos you've used mitt in, and what needs attention
+                            (mitt outside a repo shows them too; -paths: where they are)
+        -forget <repo>      take a repo off the list
   init                      create a repo with a main branch and an initial commit
                             (in an existing git repo: set mitt up, history untouched)
   leave, uninstall          remove mitt from this repo, leaving plain git as it was
@@ -109,6 +112,8 @@ func main() {
 		err = cmdUpdate(args)
 	case "tree", "go", "to", "head": // head: the old name
 		err = cmdHead(args)
+	case "repos":
+		err = cmdRepos(args)
 	case "uncommit", "uc":
 		err = cmdUncommit(args)
 	case "split":
@@ -141,6 +146,11 @@ func main() {
 		err = fmt.Errorf("unknown command %q\n\n%s", cmd, usage)
 	}
 
+	switch cmd {
+	case "help", "-h", "--help", "completion", "version", "--version", "__pick", "repos":
+	default:
+		rememberRepo(".") // after the command, as mitt init makes the repo
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mitt:", err)
 		os.Exit(1)
