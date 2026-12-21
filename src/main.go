@@ -25,6 +25,8 @@ commands:
         -new                track everything new that nothing tracks yet (lists it, asks first)
   untrack, ut <path...>     stop tracking paths (files stay on disk)
   newbranch, nb <name>      new branch: create it and switch to it (changes come along)
+  <branch> [-carry]         switch to a branch: the same as mitt sb <branch>
+                            (a branch named like a command needs sb)
   switchbranch, sb <branch> [-carry]
                             switch branch (unfinished work stays with its branch,
                             -carry brings it along instead)
@@ -148,7 +150,7 @@ func main() {
 	case "version", "--version":
 		fmt.Println("mitt " + version)
 	default:
-		err = fmt.Errorf("unknown command %q\n\n%s", cmd, usage)
+		err = cmdBranchOrUnknown(cmd, args)
 	}
 
 	switch cmd {

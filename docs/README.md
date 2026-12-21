@@ -255,6 +255,8 @@ On main
 
 If the branch's code changed in the meantime and your work clashes with it, the merge panel opens right away. Your files are written only once every clash is decided. Pressing `q` keeps the work set aside, with your files untouched, and `mitt sb <branch>` on the same branch tries again.
 
+**`mitt <branch>`** is `mitt sb <branch>` with less typing, `-carry` included. Commands always win, so a branch named like one (`log`, `update`, ...) needs `mitt sb log`: `mitt nb` warns when you create one. A word that's neither a command nor a branch is an error that suggests the closest one, e.g. `no command or branch named comit (did you mean commit?)`.
+
 `mitt db` won't delete the branch you're on. If deleting would lose commits that exist nowhere else, or set-aside work, it lists them and asks first.
 
 ## History

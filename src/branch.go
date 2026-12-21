@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -30,6 +31,10 @@ func cmdNewBranch(args []string) error {
 		return err
 	}
 	fmt.Printf("On %s%s%s %s(new branch)%s\n", bold+cyan, name, reset, dim, reset)
+	if slices.Contains(commandNames, name) {
+		fmt.Printf("%s%s is also a mitt command, so mitt %s runs the command: switch to this branch with mitt sb %s%s\n",
+			yellow, name, name, name, reset)
+	}
 	return nil
 }
 
