@@ -17,7 +17,7 @@ import (
 // `mitt track`, `untrack`, `diff`, `sb`, `db`, `push`, `update`, `go`, `merge`, `overwrite` or `blame`, or after `mitt c ... -only`, it opens mitt's fzf picker, and
 // otherwise does whatever Tab did before. Source it after other plugins that
 // bind Tab.
-const zshCompletion = `# mitt: Tab after "mitt track|untrack|diff|sb|db|push|update|go|merge|overwrite|blame|split|show " or "mitt c ... -only " opens an fzf picker.
+const zshCompletion = `# mitt: Tab after "mitt track|untrack|diff|sb|db|push|update|go|merge|overwrite|blame|split|show " or "mitt c ... -only " opens an fzf picker; so does "mitt " alone (a branch to switch to).
 _mitt_prev_tab=${$(bindkey '^I')[2]}
 [[ -z $_mitt_prev_tab || $_mitt_prev_tab == _mitt_tab ]] && _mitt_prev_tab=expand-or-complete
 _mitt_tab() {
@@ -31,6 +31,9 @@ _mitt_tab() {
     # "mitt sb<Tab>" with no space yet: add it, then pick.
     [[ -z $match[2] ]] && LBUFFER+=" "
     cmd=$match[1]
+  elif [[ ${LBUFFER##*[;&|]} =~ '^[[:space:]]*mitt[[:space:]]+[^-[:space:]]*$' ]]; then
+    # "mitt <Tab>" (or "mitt fe<Tab>"): a branch to switch to.
+    cmd=sb
   fi
   if [[ -n $cmd ]]; then
     local word=${LBUFFER##*[[:space:]]} picked

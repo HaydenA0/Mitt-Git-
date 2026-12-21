@@ -60,7 +60,7 @@ In a checkout with Go installed, `install.sh` builds mitt and links it into `~/.
 command -v mitt >/dev/null && source <(mitt completion zsh)
 ```
 
-Then Tab after a command opens a picker: files for `track`, `untrack`, `diff` and `blame`; branches for `sb`, `db`, `push`, `update`, `merge` and `overwrite`; the history view for `go`; changed files after `mitt c ... -only`. Everywhere else, Tab does what it did before. It also adds `mittcd`, which picks one of [your repos](#mitt-repos-all-your-repos) and takes you there.
+Then Tab after a command opens a picker: files for `track`, `untrack`, `diff` and `blame`; branches for `sb`, `db`, `push`, `update`, `merge` and `overwrite`; the history view for `go`; changed files after `mitt c ... -only`; and right after `mitt `, branches to switch to. Everywhere else, Tab does what it did before. It also adds `mittcd`, which picks one of [your repos](#mitt-repos-all-your-repos) and takes you there.
 
 ## Quick start
 
@@ -93,6 +93,7 @@ Already have a git repo? Run `mitt init` inside it. mitt sets itself up and chan
 | `mitt untrack` · `mitt ut <path...>` | Stop tracking paths (files stay on disk) |
 | `mitt newbranch` · `mitt nb <name>` | New branch from here, and switch to it |
 | `mitt switchbranch` · `mitt sb <branch> [-carry]` | Switch branch |
+| `mitt <branch> [-carry]` | Switch branch, shorter (Tab after `mitt ` picks one) |
 | `mitt deletebranch` · `mitt db <branch>` | Delete a branch |
 | `mitt tree` | Full-screen history graph: look around, pick a commit or branch and go there |
 | `mitt log [n]` | The same history as plain text, for `less`, `grep` and scripts |
@@ -241,6 +242,7 @@ Your track list is personal. It's stored in `.git/info/exclude` (git's local, ne
 ```sh
 mitt nb feature     # create and switch; uncommitted changes come along
 mitt sb main        # switch
+mitt main           # the same, shorter (Tab after "mitt " picks a branch)
 mitt sb main -carry # switch, bringing uncommitted changes along
 mitt db feature     # delete
 ```
